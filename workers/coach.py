@@ -1,0 +1,82 @@
+"""
+workers/coach.py — ungrounded coaching worker (MVP).
+
+Uses SOUL + guardrails + coach prompt + user profile + learned memories.
+No RAG, no retriever. Gemini generates a free-text coaching response.
+Tier-2 red flags must be caught by the classifier before reaching this node.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_openai import ChatOpenAI
+from langgraph.store.base import BaseStore
+
+import settings
+from schemas import State
+
+_PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
+_SOUL       = (_PROMPTS_DIR / "SOUL.md").read_text()
+_GUARDRAILS = (_PROMPTS_DIR / "guardrails.md").read_text()
+_COACH      = (_PROMPTS_DIR / "coach.md").read_text()
+
+_llm = ChatOpenAI(model=settings.MODEL_STRONG, base_url=settings.GROQ_BASE_URL, api_key=settings.GROQ_API_KEY)
+
+
+def _load_memories(store: BaseStore, chat_id: str) -> list[dict]:
+    """Load learned preferences from the store for this user."""
+    items = store.search((chat_id, "memories"))
+    return [item.value for item in items if item.value]
+
+
+def _build_system(profile: dict | None, memories: list[dict] | None = None) -> str:
+    profile_block = ""
+    if profile:
+        name     = profile.get("name", "the user")
+        age      = profile.get("age", "unknown")
+        sex      = profile.get("sex", "unknown")
+        weight   = profile.get("weight_kg", "unknown")
+        height   = profile.get("height_cm", "unknown")
+        goal     = profile.get("goal", "unknown")
+        level    = profile.get("training_level", "unknown")
+        days     = profile.get("training_days", "unknown")
+        equip    = profile.get("equipment", "unknown")
+        diet     = profile.get("dietary_pref", "unknown")
+        cal_tgt  = profile.get("target_calories", "unknown")
+        prot_tgt = profile.get("target_protein_g", "unknown")
+        profile_block = (
+            f"\n\n## User profile\n"
+            f"Name: {name} | Age: {age} | Sex: {sex} | "
+            f"Weight: {weight} kg | Height: {height} cm\n"
+            f"Goal: {goal} | Level: {level} | Training days/week: {days}\n"
+            f"Equipment: {equip} | Diet: {diet}\n"
+            f"Daily targets: {cal_tgt} kcal, {prot_tgt}g protein"
+        )
+
+    memory_block = ""
+    if memories:
+        lines = [
+            f"- {m.get('type', '?')}: {m.get('value', '')}"
+            for m in memories
+            if m.get("value")
+        ]
+        if lines:
+            memory_block = "\n\n## Learned preferences\n" + "\n".join(lines)
+
+    return f"{_SOUL}\n\n{_GUARDRAILS}\n\n{_COACH}{profile_block}{memory_block}"
+
+
+def coach_node(state: State, *, store: BaseStore) -> dict:
+    question  = state.get("text") or ""
+    profile   = state.get("profile")
+    memories  = _load_memories(store, state["chat_id"])
+
+    response = _llm.invoke(
+        [
+            SystemMessage(content=_build_system(profile, memories)),
+            HumanMessage(content=question),
+        ]
+    )
+
+    return {"reply": response.content, "stage": state.get("stage", "active")}

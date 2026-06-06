@@ -1,0 +1,185 @@
+from __future__ import annotations
+
+import logging
+import os
+
+from langgraph.graph import END, START, StateGraph
+from langgraph.store.memory import InMemoryStore
+
+from channel.telegram_out import reply_formatter_node
+from entry.classifier import classifier_node, route_after_classifier
+from entry.load_state import load_state_node
+from entry.normalize_input import normalize_input_node
+from entry.triage import route_after_triage, triage_node
+from schemas import State
+from workers.checkin import checkin_node
+from workers.coach import coach_node
+from workers.meal_logger import meal_logger_node
+from workers.memory_writer import memory_writer_node
+from workers.onboarding import onboarding_node
+from workers.out_of_scope import out_of_scope_node
+from workers.payment_required import payment_required_node
+from workers.re_engagement import re_engagement_node
+from workers.red_flag import red_flag_node
+from workers.weekly_summary import weekly_summary_node
+from workers.weight_logger import weight_logger_node
+from workers.workout_logger import workout_logger_node
+
+logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# Context trimming — keeps the messages list bounded to avoid runaway context.
+# AgentState has a `messages` field (Annotated[list[dict], operator.add]).
+# ---------------------------------------------------------------------------
+_MAX_CTX = int(os.getenv("MAX_CONTEXT_MESSAGES", "10"))
+
+
+def trim_context_node(state: State) -> dict:
+    msgs = state.get("messages") or []
+    if len(msgs) > _MAX_CTX:
+        trimmed = msgs[-_MAX_CTX:]
+        logger.debug("Trimmed context from %d to %d messages", len(msgs), len(trimmed))
+        return {**state, "messages": trimmed}
+    return state
+
+
+# ---------------------------------------------------------------------------
+# Preference-signal routing — runs memory_writer after loggers only when the
+# user's message expresses a durable preference, not a one-off log entry.
+# ---------------------------------------------------------------------------
+_PREF_SIGNALS = frozenset([
+    "don't like", "dont like", "i avoid", "i hate",
+    "i never eat", "i prefer", "i always eat", "i love eating",
+    "allergic to", "intolerant to", "vegetarian", "vegan",
+    "gluten free", "dairy free", "nut allergy",
+    "i dislike", "my favourite", "my favorite",
+])
+
+
+def _should_run_memory_writer(state: State) -> str:
+    """Route to memory_writer only when message signals a durable preference."""
+    txt = (state.get("text") or "").lower()
+    if any(sig in txt for sig in _PREF_SIGNALS):
+        logger.debug("Preference signal detected — routing to memory_writer")
+        return "memory_writer"
+    return END
+
+
+def echo_stub(state: State) -> dict:
+    return {"reply": f"[echo] {state.get('text') or '(empty)'}"}
+
+
+def build_graph():
+    builder = StateGraph(State)
+    # TODO: Replace InMemoryStore with Supabase-backed store for production
+    store = InMemoryStore()
+
+    # --- Checkpointer ---
+    # TODO: Replace with PostgresSaver (install langgraph-checkpoint-postgres)
+    # PostgresSaver is not currently installed. Using MemorySaver — state is
+    # not persistent across process restarts.
+    _db_url = os.getenv("DATABASE_URL", "")
+    if _db_url:
+        try:
+            from langgraph_checkpoint_postgres import PostgresSaver  # noqa: PLC0415
+            checkpointer = PostgresSaver.from_conn_string(_db_url)
+            checkpointer.setup()   # idempotent: creates tables if absent
+            logger.info("Checkpointer: PostgresSaver (persistent)")
+        except Exception as _e:
+            from langgraph.checkpoint.memory import MemorySaver  # noqa: PLC0415
+            checkpointer = MemorySaver()
+            logger.warning(
+                "PostgresSaver failed (%s) — falling back to MemorySaver (non-persistent)", _e
+            )
+    else:
+        from langgraph.checkpoint.memory import MemorySaver
+        checkpointer = MemorySaver()
+        logger.warning(
+            "Using MemorySaver — state is not persistent. "
+            "Install langgraph-checkpoint-postgres and set DATABASE_URL for production use."
+        )
+
+    # --- Nodes ---
+    builder.add_node("load_state",        load_state_node)
+    builder.add_node("trim_context",      trim_context_node)
+    builder.add_node("normalize_input",   normalize_input_node)
+    builder.add_node("triage",            triage_node)
+    builder.add_node("echo_stub",         echo_stub)
+    builder.add_node("reply_formatter",   reply_formatter_node)
+    builder.add_node("classifier",        classifier_node)
+    builder.add_node("meal_logger",       meal_logger_node)
+    builder.add_node("weight_logger",     weight_logger_node)
+    builder.add_node("workout_logger",    workout_logger_node)
+    builder.add_node("coach",             coach_node)
+    builder.add_node("memory_writer",     memory_writer_node)
+    builder.add_node("red_flag",          red_flag_node)
+    builder.add_node("out_of_scope",      out_of_scope_node)
+    builder.add_node("onboarding",        onboarding_node)
+    builder.add_node("payment_required",  payment_required_node)
+    builder.add_node("checkin",           checkin_node)
+    builder.add_node("weekly_summary",    weekly_summary_node)
+    builder.add_node("re_engagement",     re_engagement_node)
+
+    # --- Edges ---
+    builder.add_edge(START,              "load_state")
+    # trim_context sits between load_state and normalize_input so context is
+    # bounded before any processing.
+    builder.add_edge("load_state",       "trim_context")
+    builder.add_edge("trim_context",     "normalize_input")
+    builder.add_edge("normalize_input",  "triage")
+
+    builder.add_conditional_edges(
+        "triage",
+        route_after_triage,
+        {
+            "echo_stub":        "echo_stub",
+            "classifier":       "classifier",
+            "meal_logger":      "meal_logger",
+            "weight_logger":    "weight_logger",
+            "workout_logger":   "workout_logger",
+            "onboarding":       "onboarding",
+            "payment_required": "payment_required",
+            "checkin":          "checkin",
+            "weekly_summary":   "weekly_summary",
+            "re_engagement":    "re_engagement",
+        },
+    )
+
+    builder.add_conditional_edges(
+        "classifier",
+        route_after_classifier,
+        {
+            "meal_logger":    "meal_logger",
+            "weight_logger":  "weight_logger",
+            "workout_logger": "workout_logger",
+            "coach":          "coach",
+            "red_flag":       "red_flag",
+            "out_of_scope":   "out_of_scope",
+        },
+    )
+
+    builder.add_edge("echo_stub",        "reply_formatter")
+    builder.add_edge("reply_formatter",  END)
+
+    # meal/weight/workout loggers: route to memory_writer on preference signals,
+    # otherwise end directly (one-off logs don't need memory extraction).
+    builder.add_conditional_edges("meal_logger",    _should_run_memory_writer)
+    builder.add_conditional_edges("weight_logger",  _should_run_memory_writer)
+    builder.add_conditional_edges("workout_logger", _should_run_memory_writer)
+
+    # coach always runs memory_writer (coach turns often surface preferences).
+    builder.add_edge("coach",            "memory_writer")
+    builder.add_edge("memory_writer",    END)
+
+    builder.add_edge("red_flag",         END)
+    builder.add_edge("out_of_scope",     END)
+    builder.add_edge("onboarding",       END)
+    builder.add_edge("payment_required", END)
+    builder.add_edge("checkin",          END)
+    builder.add_edge("weekly_summary",   END)
+    builder.add_edge("re_engagement",    END)
+
+    return builder.compile(checkpointer=checkpointer, store=store)
+
+
+graph = build_graph()
