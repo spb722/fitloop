@@ -12,6 +12,7 @@ Gemini never writes to the database and never totals anything.
 """
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -21,6 +22,9 @@ from langchain_openai import ChatOpenAI
 import settings
 from db.client import get_client
 from schemas import FoodItem, MealDecision, State
+from utils.logger import log_flow
+
+logger = logging.getLogger(__name__)
 
 # --------------------------------------------------------------------------
 # Clients (lazy singleton via db.client).
@@ -113,7 +117,7 @@ def meal_logger_node(state: State) -> dict:
         content.append(
             {
                 "type": "image_url",
-                "image_url": f"data:image/jpeg;base64,{state['image_b64']}",
+                "image_url": {"url": f"data:image/jpeg;base64,{state['image_b64']}"},
             }
         )
 
@@ -124,8 +128,10 @@ def meal_logger_node(state: State) -> dict:
         ]
     )
 
+    run_id = state.get("run_id", "??????")
     # 3) EXECUTE the decision — deterministic from here on.
     if decision.action == "clarify":
+        log_flow(run_id, "MEAL_LOG", "action=clarify  waiting for user confirmation")
         # Park the conversation; the triage gate routes the next reply back here.
         return {"reply": decision.clarify_question, "stage": "awaiting_meal_confirm"}
 
@@ -145,6 +151,8 @@ def meal_logger_node(state: State) -> dict:
             {"chat_id": chat_id, "log_type": "meal", "value": value}
         ).execute()
 
+    food_names = ", ".join(f.name for f in decision.foods) if decision.foods else "?"
+    log_flow(run_id, "MEAL_LOG", f"action={decision.action}  foods=[{food_names}]  kcal≈{totals['calories']:.0f}")
     # 4) Recompute the running daily total and reply.
     refreshed = _todays_meals(chat_id, profile)
     day = {

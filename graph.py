@@ -6,6 +6,8 @@ import os
 from langgraph.graph import END, START, StateGraph
 from langgraph.store.memory import InMemoryStore
 
+from agents.nutrition_agent import nutrition_agent_node
+from agents.training_agent import training_agent_node
 from channel.telegram_out import reply_formatter_node
 from entry.classifier import classifier_node, route_after_classifier
 from entry.load_state import load_state_node
@@ -23,6 +25,7 @@ from workers.re_engagement import re_engagement_node
 from workers.red_flag import red_flag_node
 from workers.weekly_summary import weekly_summary_node
 from workers.weight_logger import weight_logger_node
+from workers.plan_generator import plan_generator_node
 from workers.workout_logger import workout_logger_node
 
 logger = logging.getLogger(__name__)
@@ -35,12 +38,11 @@ _MAX_CTX = int(os.getenv("MAX_CONTEXT_MESSAGES", "10"))
 
 
 def trim_context_node(state: State) -> dict:
-    msgs = state.get("messages") or []
-    if len(msgs) > _MAX_CTX:
-        trimmed = msgs[-_MAX_CTX:]
-        logger.debug("Trimmed context from %d to %d messages", len(msgs), len(trimmed))
-        return {**state, "messages": trimmed}
-    return state
+    # `messages` uses an additive reducer (operator.add), so returning the list
+    # here would APPEND (and duplicate), not replace — we cannot shrink it from
+    # a node return. Conversation context is therefore bounded at READ time in
+    # utils.history.recent_lc_history (HISTORY_WINDOW). Kept as a no-op hook.
+    return {}
 
 
 # ---------------------------------------------------------------------------
@@ -107,9 +109,12 @@ def build_graph():
     builder.add_node("echo_stub",         echo_stub)
     builder.add_node("reply_formatter",   reply_formatter_node)
     builder.add_node("classifier",        classifier_node)
+    builder.add_node("nutrition_agent",   nutrition_agent_node)
+    builder.add_node("training_agent",    training_agent_node)
     builder.add_node("meal_logger",       meal_logger_node)
     builder.add_node("weight_logger",     weight_logger_node)
     builder.add_node("workout_logger",    workout_logger_node)
+    builder.add_node("plan_generator",    plan_generator_node)
     builder.add_node("coach",             coach_node)
     builder.add_node("memory_writer",     memory_writer_node)
     builder.add_node("red_flag",          red_flag_node)
@@ -134,9 +139,11 @@ def build_graph():
         {
             "echo_stub":        "echo_stub",
             "classifier":       "classifier",
+            "nutrition_agent":  "nutrition_agent",
             "meal_logger":      "meal_logger",
             "weight_logger":    "weight_logger",
             "workout_logger":   "workout_logger",
+            "plan_generator":   "plan_generator",
             "onboarding":       "onboarding",
             "payment_required": "payment_required",
             "checkin":          "checkin",
@@ -149,12 +156,12 @@ def build_graph():
         "classifier",
         route_after_classifier,
         {
-            "meal_logger":    "meal_logger",
-            "weight_logger":  "weight_logger",
-            "workout_logger": "workout_logger",
-            "coach":          "coach",
-            "red_flag":       "red_flag",
-            "out_of_scope":   "out_of_scope",
+            "nutrition_agent": "nutrition_agent",
+            "training_agent":  "training_agent",
+            "weight_logger":   "weight_logger",
+            "coach":           "coach",
+            "red_flag":        "red_flag",
+            "out_of_scope":    "out_of_scope",
         },
     )
 
@@ -163,12 +170,17 @@ def build_graph():
 
     # meal/weight/workout loggers: route to memory_writer on preference signals,
     # otherwise end directly (one-off logs don't need memory extraction).
+    builder.add_conditional_edges("nutrition_agent", _should_run_memory_writer)
+    builder.add_conditional_edges("training_agent",  _should_run_memory_writer)
     builder.add_conditional_edges("meal_logger",    _should_run_memory_writer)
     builder.add_conditional_edges("weight_logger",  _should_run_memory_writer)
     builder.add_conditional_edges("workout_logger", _should_run_memory_writer)
+    builder.add_conditional_edges("plan_generator", _should_run_memory_writer)
 
-    # coach always runs memory_writer (coach turns often surface preferences).
-    builder.add_edge("coach",            "memory_writer")
+    # coach runs memory_writer only when the message signals a durable
+    # preference — same gate as the loggers. This also avoids a Groq
+    # tool_use_failed error on plain coaching turns with nothing to remember.
+    builder.add_conditional_edges("coach", _should_run_memory_writer)
     builder.add_edge("memory_writer",    END)
 
     builder.add_edge("red_flag",         END)

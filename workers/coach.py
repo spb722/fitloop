@@ -7,6 +7,7 @@ Tier-2 red flags must be caught by the classifier before reaching this node.
 """
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -15,6 +16,10 @@ from langgraph.store.base import BaseStore
 
 import settings
 from schemas import State
+from utils.history import recent_lc_history
+from utils.logger import log_flow
+
+logger = logging.getLogger(__name__)
 
 _PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
 _SOUL       = (_PROMPTS_DIR / "SOUL.md").read_text()
@@ -72,11 +77,22 @@ def coach_node(state: State, *, store: BaseStore) -> dict:
     profile   = state.get("profile")
     memories  = _load_memories(store, state["chat_id"])
 
+    # Recent conversation so follow-ups ("advantage of THIS workout?") resolve.
+    # exclude_last drops the current user turn (normalize_input already appended
+    # it) — we add it back explicitly below.
+    history = recent_lc_history(state.get("messages"), exclude_last=True)
+
     response = _llm.invoke(
         [
             SystemMessage(content=_build_system(profile, memories)),
+            *history,
             HumanMessage(content=question),
         ]
     )
 
-    return {"reply": response.content, "stage": state.get("stage", "active")}
+    log_flow(state.get("run_id", "??????"), "COACH", f"coaching reply {len(response.content)} chars  memories={len(memories)} history={len(history)}")
+    return {
+        "reply": response.content,
+        "stage": state.get("stage", "active"),
+        "messages": [{"role": "assistant", "content": response.content}],
+    }

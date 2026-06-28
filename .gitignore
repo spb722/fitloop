@@ -47,4 +47,5 @@ langgraph.json
 
 # Misc
 *.log
+logs/
 fitloop_graph.png

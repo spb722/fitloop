@@ -42,7 +42,7 @@ def test_triage_parked_flow_gate():
     from entry.triage import route_after_triage
 
     # Parked clarify flow always wins regardless of subscription/profile
-    assert route_after_triage({"chat_id": "x", "stage": "awaiting_meal_confirm"}) == "meal_logger"
+    assert route_after_triage({"chat_id": "x", "stage": "awaiting_meal_confirm"}) == "nutrition_agent"
     assert route_after_triage({"chat_id": "x", "stage": "awaiting_weight_confirm"}) == "weight_logger"
     assert route_after_triage({"chat_id": "x", "stage": "awaiting_workout_confirm"}) == "workout_logger"
     # pending dict must carry a 'worker' key; malformed pending falls back to out_of_scope
@@ -55,7 +55,7 @@ def test_triage_active_user_routing():
 
     active = {"chat_id": "x", "subscription_ok": True, "profile": {"name": "X"}, "stage": "active"}
     assert route_after_triage({**active, "text": "hi"}) == "classifier"  # text → classifier in M3
-    assert route_after_triage({**active, "image_b64": "abc"}) == "meal_logger"  # image-only → direct
+    assert route_after_triage({**active, "image_b64": "abc"}) == "nutrition_agent"  # image-only → direct
     assert route_after_triage({**active, "text": "hi", "image_b64": "abc"}) == "classifier"  # both → classifier
     assert route_after_triage(active) == "echo_stub"  # nothing to process
 

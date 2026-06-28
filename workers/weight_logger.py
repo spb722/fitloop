@@ -8,6 +8,7 @@ from langchain_openai import ChatOpenAI
 import settings
 from db.client import get_client
 from schemas import State, WeightDecision
+from utils.logger import log_flow
 
 logger = logging.getLogger(__name__)
 
@@ -45,9 +46,11 @@ def weight_logger_node(state: State) -> dict:
         HumanMessage(content=[{"type": "text", "text": state.get("text") or ""}]),
     ])
 
+    run_id = state.get("run_id", "??????")
     if decision.action == "clarify":
         question = decision.clarify_question or 'Could you clarify your weight? E.g. "72 kg" or "158 lbs".'
         logger.info("Weight clarify action: %s", "custom" if decision.clarify_question else "default")
+        log_flow(run_id, "WEIGHT_LOG", "action=clarify  waiting for user confirmation")
         return {"reply": question, "stage": "awaiting_weight_confirm"}
 
     raw_value = decision.weight_kg or 0.0
@@ -62,10 +65,12 @@ def weight_logger_node(state: State) -> dict:
 
     if decision.action == "update" and decision.target_log_id:
         _sb.table("progress_logs").update({"value": value}).eq("log_id", decision.target_log_id).eq("chat_id", chat_id).execute()
+        log_flow(run_id, "WEIGHT_LOG", f"action=update  {weight_kg} kg  (from {raw_value} {unit})")
         reply = f"Updated: {weight_kg} kg logged."
     else:
         _sb.table("progress_logs").insert({"chat_id": chat_id, "log_type": "weight", "value": value}).execute()
         flag = "" if decision.confidence == "high" else f" (est. · {decision.confidence})"
+        log_flow(run_id, "WEIGHT_LOG", f"action=insert  {weight_kg} kg  (from {raw_value} {unit})")
         reply = f"Logged: {weight_kg} kg{flag}."
 
     return {"reply": reply, "stage": "active"}

@@ -18,6 +18,7 @@ from langchain_openai import ChatOpenAI
 import settings
 from db.client import get_client
 from schemas import State, WorkoutDecision
+from utils.logger import log_flow
 
 _sb = get_client()
 _PROMPT = (Path(__file__).parent.parent / "prompts" / "workout_logger.md").read_text()
@@ -75,9 +76,11 @@ def workout_logger_node(state: State) -> dict:
         ]
     )
 
+    run_id = state.get("run_id", "??????")
     if decision.action == "clarify":
         question = decision.clarify_question or 'Could you describe your workout? E.g. "30 min run" or "chest day, 3 sets bench press".'
         logger.info("Workout clarify action: %s", "custom" if decision.clarify_question else "default")
+        log_flow(run_id, "WORKOUT_LOG", "action=clarify  waiting for user confirmation")
         return {"reply": question, "stage": "awaiting_workout_confirm"}
 
     value = {
@@ -86,6 +89,7 @@ def workout_logger_node(state: State) -> dict:
         "confidence": decision.confidence,
     }
 
+    exercises_summary = _format_exercises(decision)
     if decision.action == "edit_set" and decision.target_log_id:
         (
             _sb.table("progress_logs")
@@ -94,12 +98,14 @@ def workout_logger_node(state: State) -> dict:
             .eq("chat_id", chat_id)
             .execute()
         )
-        reply = f"Updated workout: {_format_exercises(decision)}."
+        log_flow(run_id, "WORKOUT_LOG", f"action=edit  {exercises_summary[:80]}")
+        reply = f"Updated workout: {exercises_summary}."
     else:
         _sb.table("progress_logs").insert(
             {"chat_id": chat_id, "log_type": "workout", "value": value}
         ).execute()
         label = f" ({decision.session_label})" if decision.session_label else ""
-        reply = f"Logged workout{label}: {_format_exercises(decision)}."
+        log_flow(run_id, "WORKOUT_LOG", f"action=insert  {exercises_summary[:80]}")
+        reply = f"Logged workout{label}: {exercises_summary}."
 
     return {"reply": reply, "stage": "active"}

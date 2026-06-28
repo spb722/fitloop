@@ -62,118 +62,72 @@ def _clarify_decision() -> MealDecision:
 # ---------------------------------------------------------------------------
 # Test 1: text input routes all the way through to meal_logger and replies.
 # ---------------------------------------------------------------------------
-def test_graph_routes_text_to_meal_logger(test_graph):
+def test_graph_routes_text_to_nutrition_agent(test_graph):
     """
-    Full graph invoke with a text meal description.
-    _llm returns an insert decision; _todays_meals returns empty first, one row second.
-    Asserts reply is populated and stage == 'active'.
+    Full graph invoke with a text meal description. A log_meal intent now routes
+    classifier -> nutrition_agent (the tool-calling agent). The agent is mocked
+    so the test is deterministic and makes no network call. Asserts the reply is
+    populated, stage == 'active', and chat_id is injected into the agent config
+    (never supplied by the model).
     """
+    from langchain_core.messages import AIMessage
+
     state = {"chat_id": "user-1", "text": "had 2 rotis and dal for lunch"}
     config = {"configurable": {"thread_id": "user-1"}}
 
-    insert_dec = _insert_decision(calories=420.0, protein_g=18.0)
-
-    # Refreshed list returned on the second _todays_meals call (after insert).
-    refreshed_row = {
-        "log_id": "n1",
-        "value": {
-            "totals": {"calories": 420.0, "protein_g": 18.0},
-            "foods": [],
-            "meal_label": "lunch",
-            "confidence": "high",
-        },
+    fake_agent = MagicMock()
+    fake_agent.invoke.return_value = {
+        "messages": [AIMessage(content="Logged 2 rotis and dal ≈ 420 kcal, 18g protein.")]
     }
 
-    mock_llm = MagicMock()
-    mock_llm.invoke.return_value = insert_dec
-
-    mock_sb = MagicMock()
-    # insert chain
-    mock_sb.table.return_value.insert.return_value.execute.return_value = MagicMock(data=[{}])
-    # select chain used by _todays_meals — first call returns [], second returns one row
-    select_chain = mock_sb.table.return_value.select.return_value
-    eq_chain = select_chain.eq.return_value
-    eq_chain.eq.return_value.gte.return_value.lt.return_value.order.return_value.execute.side_effect = [
-        MagicMock(data=[]),          # first _todays_meals call (context before LLM)
-        MagicMock(data=[refreshed_row]),  # second call (running daily total after insert)
-    ]
-
     with patch("entry.classifier._llm") as mock_clf, \
-         patch("workers.meal_logger._llm", mock_llm), \
-         patch("workers.meal_logger._sb", mock_sb):
+         patch("agents.nutrition_agent.nutrition_agent", fake_agent):
         mock_clf.invoke.return_value = _log_meal_intent()
         result = test_graph.invoke(state, config=config)
 
     assert result["reply"] is not None
     assert len(result["reply"]) > 0
     assert result["stage"] == "active"
+    fake_agent.invoke.assert_called_once()
+    _, kwargs = fake_agent.invoke.call_args
+    assert kwargs["config"]["configurable"]["chat_id"] == "user-1"
 
 
 # ---------------------------------------------------------------------------
-# Test 2: two-turn flow — clarify parks the conversation; second turn resumes.
+# Test 2: agent-native multi-turn. The old `awaiting_meal_confirm` parked-flow
+# stage is gone — the nutrition agent clarifies conversationally instead. Across
+# two turns on the same thread, both meal messages route to the nutrition agent.
 # ---------------------------------------------------------------------------
-def test_graph_resumes_awaiting_meal_confirm(test_graph):
+def test_graph_meal_followup_routes_to_nutrition_agent(test_graph):
     """
-    Turn 1: LLM returns clarify → stage becomes awaiting_meal_confirm.
-    Turn 2: same thread_id, LLM returns insert → stage becomes active.
-    The checkpointer restores the parked stage so triage re-routes to meal_logger.
+    Turn 1: agent asks a clarifying question (returns text, no parked stage).
+    Turn 2: same thread_id, agent logs the meal.
+    Both turns route to the nutrition agent; stage stays 'active' throughout.
     """
+    from langchain_core.messages import AIMessage
+
     config = {"configurable": {"thread_id": "user-2"}}
 
-    clarify_dec = _clarify_decision()
-    insert_dec = _insert_decision(calories=240.0, protein_g=6.0)
+    fake_agent = MagicMock()
+    fake_agent.invoke.side_effect = [
+        {"messages": [AIMessage(content="Was that lunch or a snack?")]},
+        {"messages": [AIMessage(content="Logged it ≈ 240 kcal, 6g protein.")]},
+    ]
 
-    refreshed_row_t2 = {
-        "log_id": "x",
-        "value": {
-            "totals": {"calories": 240.0, "protein_g": 6.0},
-            "foods": [],
-            "meal_label": None,
-            "confidence": "medium",
-        },
-    }
+    with patch("entry.classifier._llm") as mock_clf, \
+         patch("agents.nutrition_agent.nutrition_agent", fake_agent):
+        mock_clf.invoke.return_value = _log_meal_intent()
 
-    # ---------- Turn 1 ----------
-    mock_llm_t1 = MagicMock()
-    mock_llm_t1.invoke.return_value = clarify_dec
-
-    mock_sb_t1 = MagicMock()
-    select_chain_t1 = mock_sb_t1.table.return_value.select.return_value
-    eq_chain_t1 = select_chain_t1.eq.return_value
-    eq_chain_t1.eq.return_value.gte.return_value.lt.return_value.order.return_value.execute.return_value = (
-        MagicMock(data=[])
-    )
-
-    with patch("entry.classifier._llm") as mock_clf_t1, \
-         patch("workers.meal_logger._llm", mock_llm_t1), \
-         patch("workers.meal_logger._sb", mock_sb_t1):
-        mock_clf_t1.invoke.return_value = _log_meal_intent()
         result_t1 = test_graph.invoke(
             {"chat_id": "user-2", "text": "I had something earlier"},
             config=config,
         )
-
-    assert result_t1["stage"] == "awaiting_meal_confirm"
-
-    # ---------- Turn 2 ----------
-    mock_llm_t2 = MagicMock()
-    mock_llm_t2.invoke.return_value = insert_dec
-
-    mock_sb_t2 = MagicMock()
-    mock_sb_t2.table.return_value.insert.return_value.execute.return_value = MagicMock(data=[{}])
-    select_chain_t2 = mock_sb_t2.table.return_value.select.return_value
-    eq_chain_t2 = select_chain_t2.eq.return_value
-    eq_chain_t2.eq.return_value.gte.return_value.lt.return_value.order.return_value.execute.side_effect = [
-        MagicMock(data=[]),               # first _todays_meals call (context before LLM)
-        MagicMock(data=[refreshed_row_t2]),  # second call (daily total after insert)
-    ]
-
-    with patch("workers.meal_logger._llm", mock_llm_t2), \
-         patch("workers.meal_logger._sb", mock_sb_t2):
-        # Pass only chat_id + text; the checkpointer restores stage from turn 1.
         result_t2 = test_graph.invoke(
             {"chat_id": "user-2", "text": "it was a new meal"},
             config=config,
         )
 
+    assert result_t1["reply"] and result_t2["reply"]
+    assert result_t1["stage"] == "active"
     assert result_t2["stage"] == "active"
+    assert fake_agent.invoke.call_count == 2

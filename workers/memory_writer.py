@@ -70,6 +70,9 @@ def memory_writer_node(state: State, *, store: BaseStore) -> dict:
             )
         logger.debug("memory_writer: stored %d items", len(decision.items))
     except Exception as e:
-        logger.error("memory_writer error: %s", e, exc_info=True)
+        # Groq returns 400 tool_use_failed when the model emits no tool call
+        # (i.e. nothing worth remembering). That's an expected no-op, not a
+        # crash — log it concisely without a noisy traceback.
+        logger.info("memory_writer: no memory extracted (%s)", type(e).__name__)
 
     return {}  # never overwrite the reply

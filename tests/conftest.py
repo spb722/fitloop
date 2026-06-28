@@ -18,6 +18,26 @@ import pytest  # noqa: E402
 from graph import build_graph  # noqa: E402
 
 
+# ── Hermetic default: stub the tool-calling agents ────────────────────────────
+# The Nutrition and Training agents wrap a live LLM. Without this, any test that
+# routes a meal/workout/plan message through the full graph would make a real
+# network call (and pass only because create_agent swallows auth errors). This
+# autouse fixture replaces both agent objects with stubs returning a canned
+# reply. Tests that need specific agent behaviour patch these explicitly inside
+# their own `with patch(...)` block, which overrides this default.
+@pytest.fixture(autouse=True)
+def _stub_agents():
+    from langchain_core.messages import AIMessage
+
+    na = MagicMock()
+    na.invoke.return_value = {"messages": [AIMessage(content="(stubbed nutrition agent reply)")]}
+    ta = MagicMock()
+    ta.invoke.return_value = {"messages": [AIMessage(content="(stubbed training agent reply)")]}
+    with patch("agents.nutrition_agent.nutrition_agent", na), \
+         patch("agents.training_agent.training_agent", ta):
+        yield
+
+
 # ── Time helpers ──────────────────────────────────────────────────────────────
 
 def _future_ts(days: int = 7) -> str:

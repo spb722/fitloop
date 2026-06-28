@@ -138,26 +138,29 @@ def test_weight_logger_full_graph_routes_correctly():
     mock_weight_llm.invoke.assert_called_once()
 
 
-def test_workout_logger_full_graph_routes_correctly():
+def test_workout_intent_routes_to_training_agent():
     """
-    Full-graph: a workout-log message routes through classifier → workout_logger
-    and returns a non-empty reply confirming the logged workout.
+    Full-graph: a workout message (log_workout intent) now routes through
+    classifier → training_agent (the tool-calling agent), not workout_logger.
+    The agent object is mocked so no live LLM call happens, and we assert
+    chat_id is injected into the agent config (never supplied by the model).
     """
+    from langchain_core.messages import AIMessage
+
     chat_id = "integ-workout-1"
     sb_mock = _make_active_user_mock(chat_id)
     classifier_result = IntentClassification(intent="log_workout")
-    workout_decision = _workout_decision()
+
+    fake_agent = MagicMock()
+    fake_agent.invoke.return_value = {
+        "messages": [AIMessage(content="Logged workout (push day): Bench Press.")]
+    }
 
     with patch("db.client._client", sb_mock), \
-         patch("workers.weight_logger._sb", sb_mock), \
-         patch("workers.meal_logger._sb", sb_mock), \
-         patch("workers.workout_logger._sb", sb_mock), \
          patch("entry.classifier._llm") as mock_classifier_llm, \
-         patch("workers.workout_logger._llm") as mock_workout_llm, \
-         patch("workers.workout_logger._todays_workout_logs", return_value=[]):
+         patch("agents.training_agent.training_agent", fake_agent):
 
         mock_classifier_llm.invoke.return_value = classifier_result
-        mock_workout_llm.invoke.return_value = workout_decision
 
         from graph import build_graph
         g = build_graph()
@@ -168,11 +171,12 @@ def test_workout_logger_full_graph_routes_correctly():
         )
 
     reply = result.get("reply") or ""
-    assert reply, "Expected a non-empty reply from workout_logger"
-    assert "Bench Press" in reply or "push day" in reply or "workout" in reply.lower(), \
-        f"Expected workout-related content in reply, got: {reply!r}"
+    assert reply, "Expected a non-empty reply from the training agent"
+    assert "workout" in reply.lower() or "Bench Press" in reply
     mock_classifier_llm.invoke.assert_called_once()
-    mock_workout_llm.invoke.assert_called_once()
+    fake_agent.invoke.assert_called_once()
+    _, kwargs = fake_agent.invoke.call_args
+    assert kwargs["config"]["configurable"]["chat_id"] == chat_id
 
 
 def test_weight_logger_does_not_route_to_meal_logger():
@@ -213,36 +217,35 @@ def test_weight_logger_does_not_route_to_meal_logger():
     mock_weight_llm.invoke.assert_called_once()
 
 
-def test_workout_logger_does_not_route_to_meal_logger():
+def test_workout_intent_does_not_route_to_nutrition_agent():
     """
-    Full-graph: with a workout intent, meal_logger node must NOT be invoked.
+    Full-graph: with a workout intent, the nutrition agent must NOT be invoked.
     """
+    from langchain_core.messages import AIMessage
+
     chat_id = "integ-workout-no-meal-1"
     sb_mock = _make_active_user_mock(chat_id)
     classifier_result = IntentClassification(intent="log_workout")
-    workout_decision = _workout_decision()
 
-    mock_meal_node = MagicMock(return_value={"reply": "SHOULD NOT BE CALLED"})
+    fake_training = MagicMock()
+    fake_training.invoke.return_value = {"messages": [AIMessage(content="Logged workout.")]}
+    fake_nutrition = MagicMock()
+    fake_nutrition.invoke.return_value = {"messages": [AIMessage(content="SHOULD NOT BE CALLED")]}
 
     with patch("db.client._client", sb_mock), \
-         patch("workers.weight_logger._sb", sb_mock), \
-         patch("workers.meal_logger._sb", sb_mock), \
-         patch("workers.workout_logger._sb", sb_mock), \
          patch("entry.classifier._llm") as mock_classifier_llm, \
-         patch("workers.workout_logger._llm") as mock_workout_llm, \
-         patch("workers.workout_logger._todays_workout_logs", return_value=[]), \
-         patch("workers.meal_logger.meal_logger_node", mock_meal_node):
+         patch("agents.training_agent.training_agent", fake_training), \
+         patch("agents.nutrition_agent.nutrition_agent", fake_nutrition):
 
         mock_classifier_llm.invoke.return_value = classifier_result
-        mock_workout_llm.invoke.return_value = workout_decision
 
         from graph import build_graph
         g = build_graph()
 
-        result = g.invoke(
+        g.invoke(
             _initial_state(chat_id, "did push day, bench 3x8"),
             config={"configurable": {"thread_id": chat_id}},
         )
 
-    mock_meal_node.assert_not_called()
-    mock_workout_llm.invoke.assert_called_once()
+    fake_nutrition.invoke.assert_not_called()
+    fake_training.invoke.assert_called_once()

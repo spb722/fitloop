@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta, timezone
 
 from db.client import get_client
 from schemas import State
+from utils.logger import log_flow
+
+logger = logging.getLogger(__name__)
 
 _PARKED_STAGES = frozenset({
     "awaiting_meal_confirm",
@@ -48,8 +52,10 @@ def load_state_node(state: State) -> dict:
             insert_data["last_user_message_at"] = now.isoformat()
         sb.table("clients").insert(insert_data).execute()
         current_stage = state.get("stage")
+        effective_stage = current_stage if current_stage in _PARKED_STAGES else "new"
+        log_flow(state.get("run_id", "??????"), "LOAD_STATE", f"stage={effective_stage}  sub=ok  (new user)")
         return {
-            "stage": current_stage if current_stage in _PARKED_STAGES else "new",
+            "stage": effective_stage,
             "subscription_ok": True,
             "profile": None,
             "onboarding_state": None,
@@ -73,6 +79,13 @@ def load_state_node(state: State) -> dict:
     db_stage      = row.get("stage") or "new"
     current_stage = state.get("stage")
     stage = current_stage if current_stage in _PARKED_STAGES else db_stage
+
+    profile_part = ""
+    p = row.get("profile") or {}
+    if p.get("name"):
+        profile_part = f"  profile={p['name']}/{p.get('goal', '?')}"
+    sub_str = "ok" if subscription_ok else "EXPIRED"
+    log_flow(state.get("run_id", "??????"), "LOAD_STATE", f"stage={stage}  sub={sub_str}{profile_part}")
 
     return {
         "stage": stage,

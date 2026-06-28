@@ -46,29 +46,26 @@ def test_new_user_routed_to_onboarding(mock_new_user):
     assert result["reply"] is not None
 
 
-def test_active_user_reaches_meal_logger(test_graph):
-    """Active onboarded user with text → classifier → meal_logger runs, not onboarding."""
-    from schemas import FoodItem, IntentClassification, MealDecision
+def test_active_user_reaches_nutrition_agent(test_graph):
+    """Active onboarded user with a meal message → classifier → nutrition_agent
+    runs (not onboarding). The agent is mocked so the test is hermetic."""
+    from langchain_core.messages import AIMessage
+    from schemas import IntentClassification
 
-    decision = MealDecision(
-        action="insert",
-        foods=[FoodItem(name="roti", quantity="2 pieces", calories=240, protein_g=6, carbs_g=46, fat_g=3)],
-        meal_label="lunch",
-        confidence="high",
-    )
-    meal_row = {"log_id": "r1", "value": {"totals": {"calories": 240, "protein_g": 6}}}
+    fake_agent = MagicMock()
+    fake_agent.invoke.return_value = {
+        "messages": [AIMessage(content="Logged 2 rotis ≈ 240 kcal, 6g protein.")]
+    }
 
     config = {"configurable": {"thread_id": "active-gate-1"}}
     with patch("entry.classifier._llm") as mock_clf, \
-         patch("workers.meal_logger._llm") as mock_llm, \
-         patch("workers.meal_logger._todays_meals") as mock_tm:
+         patch("agents.nutrition_agent.nutrition_agent", fake_agent):
         mock_clf.invoke.return_value = IntentClassification(intent="log_meal")
-        mock_llm.invoke.return_value = decision
-        mock_tm.side_effect = [[], [meal_row]]
         result = test_graph.invoke(
             {"chat_id": "active-gate-1", "text": "had 2 rotis"},
             config=config,
         )
 
     assert result["stage"] == "active"
-    assert "240" in result["reply"] or result["reply"] is not None
+    assert result["reply"] and "240" in result["reply"]
+    fake_agent.invoke.assert_called_once()  # reached the agent, not onboarding

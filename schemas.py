@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 # --------------------------------------------------------------------------
 class State(TypedDict, total=False):
     chat_id: str                       # Telegram chat id == our user identity (no auth)
+    run_id: str                        # short random ID for log tracing; set once in telegram_in.py
     stage: str                         # new | onboarding | active | awaiting_meal_confirm | awaiting_weight_confirm | awaiting_workout_confirm
     text: Optional[str]                # incoming text, if any
     image_b64: Optional[str]           # incoming food photo as base64, if any
@@ -44,6 +45,14 @@ class FoodItem(BaseModel):
     protein_g: float
     carbs_g: float
     fat_g: float
+    # Pragmatic micros — estimate when reasonably inferable, else leave null.
+    # Photo estimates are rough; the system labels them low-confidence.
+    fiber_g: Optional[float] = Field(default=None, description="Dietary fibre (g), if estimable")
+    sugar_g: Optional[float] = Field(default=None, description="Sugars (g), if estimable")
+    sodium_mg: Optional[float] = Field(default=None, description="Sodium (mg), if estimable")
+    sat_fat_g: Optional[float] = Field(default=None, description="Saturated fat (g), if estimable")
+    calcium_mg: Optional[float] = Field(default=None, description="Calcium (mg), if clearly inferable")
+    iron_mg: Optional[float] = Field(default=None, description="Iron (mg), if clearly inferable")
 
 
 class MealDecision(BaseModel):
@@ -194,3 +203,22 @@ class OnboardingParseDecision(BaseModel):
             "input. Return null if the input cannot be confidently mapped to any option."
         ),
     )
+
+
+# --------------------------------------------------------------------------
+# plan_generator schemas — template selection decision output
+# --------------------------------------------------------------------------
+class WorkoutTemplateOption(BaseModel):
+    """A shortlisted template the LLM may select from."""
+    template_id: str
+    template_name: str
+    reason_summary: str
+
+
+class WorkoutTemplateSelection(BaseModel):
+    """Structured decision from the plan_generator LLM call."""
+    action: Literal["select", "no_match", "clarify"]
+    selected_template_id: str | None = None
+    reason: str
+    modifications: list[str] = Field(default_factory=list)
+    clarify_question: str | None = None

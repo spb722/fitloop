@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 
 from schemas import State
+from utils.logger import log_flow
 
 logger = logging.getLogger(__name__)
 
@@ -21,9 +22,10 @@ def _has_red_flag(text: str) -> bool:
     return any(phrase in t for phrase in _RED_FLAG_PHRASES)
 
 
-# Parked stages → their owning worker
+# Parked stages → their owning worker. Meal confirmation now belongs to the
+# nutrition agent (photo stage→confirm flow).
 _PARKED: dict[str, str] = {
-    "awaiting_meal_confirm":    "meal_logger",
+    "awaiting_meal_confirm":    "nutrition_agent",
     "awaiting_weight_confirm":  "weight_logger",
     "awaiting_workout_confirm": "workout_logger",
 }
@@ -40,42 +42,43 @@ def triage_node(state: State) -> dict:
     return {}
 
 
-def route_after_triage(state: State) -> str:
-    # Gate 0: cron-triggered proactive message — bypasses all user gates
+def _compute_route(state: State) -> tuple[str, str]:
+    """Return (destination_node, reason_for_log)."""
     cron = state.get("cron_trigger")
     if cron and cron in _CRON_ROUTES:
-        return _CRON_ROUTES[cron]
+        return _CRON_ROUTES[cron], f"cron={cron}"
 
     stage = state.get("stage", "")
 
-    # Gate 1: resume a parked clarify flow
     if stage in _PARKED or state.get("pending"):
         if _has_red_flag(state.get("text", "")):
             logger.info("Red-flag override: interrupting parked flow, routing to red_flag")
-            return "red_flag"
+            return "red_flag", "RED FLAG in parked flow"
         if stage in _PARKED:
-            return _PARKED[stage]
+            return _PARKED[stage], f"parked stage={stage}"
         pending = state.get("pending")
         worker = pending.get("worker") if isinstance(pending, dict) else None
         if worker:
-            return worker
+            return worker, f"pending worker={worker}"
         logger.warning("parked-flow pending has no worker key; routing to out_of_scope")
-        return "out_of_scope"
+        return "out_of_scope", "malformed pending (no worker key)"
 
-    # Gate 2: subscription expired
     if state.get("subscription_ok") is False:
-        return "payment_required"
+        return "payment_required", "subscription expired"
 
-    # Gate 3: new user or mid-onboarding
     if not state.get("profile") or stage in ("new", "onboarding"):
-        return "onboarding"
+        return "onboarding", f"stage={stage}, no profile" if not state.get("profile") else f"stage={stage}"
 
-    # Gate 4: image-only → meal_logger directly (no classifier needed)
     if state.get("image_b64") and not state.get("text"):
-        return "meal_logger"
+        return "nutrition_agent", "image-only → nutrition_agent direct"
 
-    # Gate 5: active free-form text (and/or image+text) → classifier
     if state.get("text") or state.get("image_b64"):
-        return "classifier"
+        return "classifier", "active user, text/image present"
 
-    return "echo_stub"
+    return "echo_stub", "no input to process"
+
+
+def route_after_triage(state: State) -> str:
+    dest, reason = _compute_route(state)
+    log_flow(state.get("run_id", "??????"), "TRIAGE", f"→ {dest}  ({reason})")
+    return dest
