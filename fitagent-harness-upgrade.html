@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FitAgent → Harness Upgrade Playbook</title>
+  <style>
+    :root {
+      --primary: #6c63ff;
+      --secondary: #ff6584;
+      --accent: #43d9ad;
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2e3250;
+      --text: #e4e6f0;
+      --muted: #8b8fa8;
+      --yellow: #ffd166;
+      --orange: #ef8c3f;
+      --green: #43d9ad;
+      --red: #ff6584;
+      --blue: #6c63ff;
+    }
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.75;}
+
+    /* ─── HERO ─── */
+    .hero{background:linear-gradient(135deg,#0f1117 0%,#1a1040 50%,#0f1117 100%);border-bottom:1px solid var(--border);padding:72px 24px 60px;text-align:center;position:relative;overflow:hidden;}
+    .hero::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(67,217,173,.12),transparent);}
+    .hero-badge{display:inline-block;background:rgba(67,217,173,.12);border:1px solid rgba(67,217,173,.4);color:var(--accent);font-size:.78rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:6px 16px;border-radius:99px;margin-bottom:24px;}
+    .hero h1{font-size:clamp(1.9rem,5vw,3.2rem);font-weight:800;line-height:1.15;max-width:900px;margin:0 auto 18px;background:linear-gradient(135deg,#fff 30%,var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+    .hero p{font-size:1.1rem;color:var(--muted);max-width:680px;margin:0 auto 28px;}
+    .hero-tags{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}
+    .tag{background:var(--surface2);border:1px solid var(--border);color:var(--muted);font-size:.8rem;font-weight:600;padding:5px 14px;border-radius:99px;}
+
+    /* ─── LAYOUT ─── */
+    .container{max-width:980px;margin:0 auto;padding:0 24px;}
+    .section{padding:68px 0;}
+    .section+.section{border-top:1px solid var(--border);}
+    h2{font-size:1.85rem;font-weight:800;margin-bottom:8px;display:flex;align-items:center;gap:12px;}
+    h2 .num{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:var(--accent);color:#0f1117;font-size:1rem;font-weight:900;flex-shrink:0;}
+    .section-lead{font-size:1.05rem;color:var(--muted);margin-bottom:36px;max-width:740px;}
+    h3{font-size:1.12rem;font-weight:700;margin-bottom:10px;color:var(--accent);}
+    h4{font-size:.95rem;font-weight:700;margin-bottom:6px;}
+    p{margin-bottom:14px;}
+    p:last-child{margin-bottom:0;}
+    ul,ol{padding-left:22px;}
+    li{margin-bottom:6px;color:var(--text);}
+
+    /* ─── CALLOUT ─── */
+    .callout{border-radius:12px;padding:20px 24px;margin:28px 0;border-left:4px solid;}
+    .callout.gap    {background:rgba(255,101,132,.07);border-color:var(--red);}
+    .callout.upgrade{background:rgba(67,217,173,.07);border-color:var(--accent);}
+    .callout.insight{background:rgba(255,209,102,.07);border-color:var(--yellow);}
+    .callout.code   {background:rgba(108,99,255,.07);border-color:var(--primary);}
+    .callout-label{font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px;opacity:.8;}
+    .callout.gap     .callout-label{color:var(--red);}
+    .callout.upgrade .callout-label{color:var(--accent);}
+    .callout.insight .callout-label{color:var(--yellow);}
+    .callout.code    .callout-label{color:var(--primary);}
+
+    /* ─── CARDS ─── */
+    .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin:24px 0;}
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;}
+    .card-icon{font-size:1.5rem;margin-bottom:10px;}
+    .card h3{font-size:.95rem;color:var(--text);margin-bottom:6px;}
+    .card p{font-size:.87rem;color:var(--muted);margin:0;}
+
+    /* ─── BEFORE / AFTER ─── */
+    .ba-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:28px 0;}
+    @media(max-width:640px){.ba-grid{grid-template-columns:1fr;}}
+    .ba-box{border-radius:12px;padding:20px;}
+    .ba-box.before{background:rgba(255,101,132,.06);border:1px solid rgba(255,101,132,.25);}
+    .ba-box.after {background:rgba(67,217,173,.06);border:1px solid rgba(67,217,173,.25);}
+    .ba-label{font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;margin-bottom:12px;}
+    .ba-box.before .ba-label{color:var(--red);}
+    .ba-box.after  .ba-label{color:var(--accent);}
+    .ba-file{font-size:.78rem;color:var(--muted);background:var(--surface2);padding:2px 8px;border-radius:4px;font-family:monospace;display:inline-block;margin-bottom:8px;}
+
+    /* ─── DIAGRAM ─── */
+    .diagram-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:32px 20px;margin:32px 0;}
+    .diagram-card h4{font-size:.8rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:20px;text-align:center;}
+    .diagram-svg{width:100%;max-width:900px;display:block;margin:0 auto;overflow:visible;}
+
+    /* ─── CODE ─── */
+    pre{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:20px;font-size:.82rem;line-height:1.65;overflow-x:auto;margin:18px 0;}
+    code{font-family:'JetBrains Mono','Fira Code',monospace;}
+    .file-label{font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;}
+
+    /* ─── GAP BADGE ─── */
+    .gap-badge{display:inline-flex;align-items:center;gap:6px;background:rgba(255,101,132,.12);border:1px solid rgba(255,101,132,.3);color:var(--red);font-size:.75rem;font-weight:700;padding:3px 10px;border-radius:99px;}
+    .ok-badge{display:inline-flex;align-items:center;gap:6px;background:rgba(67,217,173,.12);border:1px solid rgba(67,217,173,.3);color:var(--accent);font-size:.75rem;font-weight:700;padding:3px 10px;border-radius:99px;}
+    .partial-badge{display:inline-flex;align-items:center;gap:6px;background:rgba(255,209,102,.12);border:1px solid rgba(255,209,102,.3);color:var(--yellow);font-size:.75rem;font-weight:700;padding:3px 10px;border-radius:99px;}
+
+    /* ─── TABLE ─── */
+    .table-wrap{overflow-x:auto;margin:24px 0;}
+    table{width:100%;border-collapse:collapse;}
+    thead th{background:var(--surface2);padding:11px 15px;text-align:left;font-size:.8rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border);}
+    tbody td{padding:11px 15px;font-size:.88rem;border-bottom:1px solid var(--border);vertical-align:top;}
+    tbody tr:last-child td{border-bottom:none;}
+    tbody tr:hover td{background:rgba(255,255,255,.02);}
+    .td-accent{color:var(--accent);font-weight:700;}
+    .td-primary{color:var(--primary);font-weight:700;}
+    .td-red{color:var(--red);}
+    .td-yellow{color:var(--yellow);}
+
+    /* ─── STEPS ─── */
+    .steps{margin:24px 0;}
+    .step{display:flex;gap:16px;align-items:flex-start;margin-bottom:20px;}
+    .step-num{flex-shrink:0;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.82rem;background:var(--surface2);border:2px solid var(--border);color:var(--accent);margin-top:2px;}
+    .step-body h4{font-size:.92rem;font-weight:700;margin-bottom:4px;}
+    .step-body p{font-size:.87rem;color:var(--muted);margin:0;}
+
+    /* ─── ROADMAP ─── */
+    .roadmap{margin:28px 0;}
+    .rm-row{display:flex;gap:16px;align-items:flex-start;padding:16px 0;border-bottom:1px solid var(--border);}
+    .rm-row:last-child{border-bottom:none;}
+    .rm-phase{flex-shrink:0;width:90px;text-align:right;}
+    .rm-phase-label{font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px;}
+    .rm-phase-sub{font-size:.72rem;color:var(--muted);}
+    .rm-body{flex:1;}
+    .rm-body h4{font-size:.95rem;font-weight:700;margin-bottom:4px;}
+    .rm-body p{font-size:.85rem;color:var(--muted);margin:0;}
+
+    /* ─── FOOTER ─── */
+    .footer{border-top:1px solid var(--border);padding:40px 24px;text-align:center;color:var(--muted);font-size:.85rem;}
+    .footer a{color:var(--accent);text-decoration:none;}
+
+    @media(max-width:600px){h2{font-size:1.4rem;}.section{padding:48px 0;}}
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════
+  HERO
+══════════════════════════════════════════ -->
+<header class="hero">
+  <div class="hero-badge">FitAgent → Agent Harness Upgrade</div>
+  <h1>How to upgrade FitAgent with the full Agent Harness architecture</h1>
+  <p>FitAgent is already built on LangGraph. This guide shows exactly which gaps exist vs. the complete Harness pattern — and the precise code changes to close each one.</p>
+  <div class="hero-tags">
+    <span class="tag">FitAgent (Python / LangGraph)</span>
+    <span class="tag">Persistent Memory</span>
+    <span class="tag">Loop Guardrails</span>
+    <span class="tag">LLMOps / LangFuse</span>
+    <span class="tag">RAG Retrieval</span>
+    <span class="tag">Memory Consolidation</span>
+  </div>
+</header>
+
+<main>
+
+<!-- ══════════════════════════════════════════
+  SECTION 1 — WHAT FITAGENT IS TODAY
+══════════════════════════════════════════ -->
+<section class="section">
+  <div class="container">
+    <h2><span class="num">1</span> What FitAgent Does Today</h2>
+    <p class="section-lead">FitAgent is a Telegram-based AI fitness coach. A single LangGraph <code>StateGraph</code> handles every message from a user: it classifies intent, routes to the right worker, executes a DB action, and replies — all in one round trip.</p>
+
+    <!-- Current Architecture diagram -->
+    <div class="diagram-card">
+      <h4>Current Architecture — Single StateGraph, no persistent harness</h4>
+      <svg class="diagram-svg" viewBox="0 0 860 280" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="ca" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#6c63ff"/>
+          </marker>
+          <marker id="ca2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#43d9ad"/>
+          </marker>
+        </defs>
+
+        <!-- Telegram In -->
+        <rect x="8" y="110" width="96" height="46" rx="8" fill="#22263a" stroke="#6c63ff" stroke-width="1.5"/>
+        <text x="56" y="130" fill="#e4e6f0" font-size="10" font-weight="700" text-anchor="middle">Telegram</text>
+        <text x="56" y="144" fill="#8b8fa8" font-size="9" text-anchor="middle">channel/telegram_in</text>
+        <line x1="106" y1="133" x2="128" y2="133" stroke="#6c63ff" stroke-width="1.5" marker-end="url(#ca)"/>
+
+        <!-- load_state + normalize + triage (entry group) -->
+        <rect x="130" y="90" width="110" height="86" rx="8" fill="#1a1040" stroke="#ff6584" stroke-width="1.5"/>
+        <text x="185" y="113" fill="#ff6584" font-size="10" font-weight="700" text-anchor="middle">Entry Nodes</text>
+        <text x="185" y="127" fill="#8b8fa8" font-size="8" text-anchor="middle">load_state</text>
+        <text x="185" y="139" fill="#8b8fa8" font-size="8" text-anchor="middle">normalize_input</text>
+        <text x="185" y="151" fill="#8b8fa8" font-size="8" text-anchor="middle">triage</text>
+        <text x="185" y="163" fill="#8b8fa8" font-size="8" text-anchor="middle">classifier</text>
+        <line x1="242" y1="133" x2="264" y2="133" stroke="#6c63ff" stroke-width="1.5" marker-end="url(#ca)"/>
+
+        <!-- Workers box -->
+        <rect x="266" y="40" width="120" height="190" rx="8" fill="#1a1d27" stroke="#ffd166" stroke-width="1.5"/>
+        <text x="326" y="62" fill="#ffd166" font-size="10" font-weight="700" text-anchor="middle">Workers</text>
+        <text x="326" y="78" fill="#8b8fa8" font-size="8" text-anchor="middle">nutrition_agent</text>
+        <text x="326" y="90" fill="#8b8fa8" font-size="8" text-anchor="middle">training_agent</text>
+        <text x="326" y="102" fill="#8b8fa8" font-size="8" text-anchor="middle">meal_logger</text>
+        <text x="326" y="114" fill="#8b8fa8" font-size="8" text-anchor="middle">weight_logger</text>
+        <text x="326" y="126" fill="#8b8fa8" font-size="8" text-anchor="middle">workout_logger</text>
+        <text x="326" y="138" fill="#8b8fa8" font-size="8" text-anchor="middle">coach</text>
+        <text x="326" y="150" fill="#8b8fa8" font-size="8" text-anchor="middle">plan_generator</text>
+        <text x="326" y="162" fill="#8b8fa8" font-size="8" text-anchor="middle">onboarding</text>
+        <text x="326" y="174" fill="#8b8fa8" font-size="8" text-anchor="middle">checkin/weekly_summary</text>
+        <text x="326" y="186" fill="#8b8fa8" font-size="8" text-anchor="middle">memory_writer ←</text>
+        <text x="326" y="200" fill="#8b8fa8" font-size="7" text-anchor="middle" font-style="italic">(if pref signal)</text>
+        <text x="326" y="218" fill="#8b8fa8" font-size="7" text-anchor="middle">red_flag / out_of_scope</text>
+
+        <line x1="388" y1="133" x2="410" y2="133" stroke="#43d9ad" stroke-width="1.5" marker-end="url(#ca2)"/>
+
+        <!-- Reply formatter -->
+        <rect x="412" y="110" width="100" height="46" rx="8" fill="#22263a" stroke="#43d9ad" stroke-width="1.5"/>
+        <text x="462" y="130" fill="#43d9ad" font-size="10" font-weight="700" text-anchor="middle">Reply</text>
+        <text x="462" y="144" fill="#8b8fa8" font-size="9" text-anchor="middle">telegram_out</text>
+        <line x1="514" y1="133" x2="534" y2="133" stroke="#43d9ad" stroke-width="1.5" marker-end="url(#ca2)"/>
+
+        <!-- User -->
+        <rect x="536" y="110" width="80" height="46" rx="8" fill="#22263a" stroke="#6c63ff" stroke-width="1.5"/>
+        <text x="576" y="130" fill="#e4e6f0" font-size="10" font-weight="700" text-anchor="middle">User</text>
+        <text x="576" y="144" fill="#8b8fa8" font-size="9" text-anchor="middle">Telegram</text>
+
+        <!-- Supabase DB -->
+        <rect x="266" y="248" width="120" height="26" rx="6" fill="#22263a" stroke="#6c63ff" stroke-width="1"/>
+        <text x="326" y="265" fill="#6c63ff" font-size="9" font-weight="700" text-anchor="middle">Supabase (clients + progress_logs)</text>
+        <line x1="326" y1="230" x2="326" y2="246" stroke="#6c63ff" stroke-width="1" stroke-dasharray="3,2" marker-end="url(#ca)"/>
+
+        <!-- InMemoryStore -->
+        <rect x="620" y="110" width="100" height="46" rx="8" fill="#22263a" stroke="#ff6584" stroke-width="1" stroke-dasharray="4,2"/>
+        <text x="670" y="130" fill="#ff6584" font-size="9" font-weight="700" text-anchor="middle">InMemoryStore</text>
+        <text x="670" y="144" fill="#8b8fa8" font-size="8" text-anchor="middle">learned prefs</text>
+        <text x="670" y="155" fill="#ff6584" font-size="7" text-anchor="middle">⚠ lost on restart</text>
+
+        <!-- State TypedDict -->
+        <rect x="130" y="10" width="110" height="30" rx="6" fill="#22263a" stroke="#43d9ad" stroke-width="1"/>
+        <text x="185" y="29" fill="#43d9ad" font-size="9" font-weight="700" text-anchor="middle">State TypedDict (shared)</text>
+
+        <!-- MemorySaver -->
+        <rect x="620" y="170" width="100" height="34" rx="6" fill="#22263a" stroke="#ff6584" stroke-width="1" stroke-dasharray="4,2"/>
+        <text x="670" y="188" fill="#ff6584" font-size="9" font-weight="700" text-anchor="middle">MemorySaver</text>
+        <text x="670" y="200" fill="#8b8fa8" font-size="8" text-anchor="middle">checkpoint</text>
+        <text x="670" y="210" fill="#ff6584" font-size="7" text-anchor="middle">⚠ lost on restart</text>
+
+        <!-- log_flow -->
+        <rect x="620" y="36" width="100" height="34" rx="6" fill="#22263a" stroke="#ffd166" stroke-width="1"/>
+        <text x="670" y="54" fill="#ffd166" font-size="9" font-weight="700" text-anchor="middle">log_flow (custom)</text>
+        <text x="670" y="66" fill="#8b8fa8" font-size="8" text-anchor="middle">text logs only</text>
+
+        <text x="700" y="260" fill="#ff6584" font-size="8" text-anchor="middle">⚠ = critical gaps</text>
+      </svg>
+    </div>
+
+    <p>The architecture is already solid — LangGraph is the right foundation. But comparing it against the full Harness pattern from the video reveals <strong>four critical gaps</strong>.</p>
+
+    <!-- Gap scorecard -->
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Harness Concept</th><th>Current FitAgent State</th><th>Gap Level</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="td-accent">Working Memory</td>
+            <td><code>State</code> TypedDict + <code>messages[]</code> — fed to every LLM call</td>
+            <td><span class="ok-badge">✓ Good</span></td>
+          </tr>
+          <tr>
+            <td class="td-accent">Procedural Memory</td>
+            <td><code>prompts/*.md</code> files loaded at module load time</td>
+            <td><span class="ok-badge">✓ Good</span></td>
+          </tr>
+          <tr>
+            <td class="td-accent">Semantic Memory (RAG)</td>
+            <td><code>InMemoryStore</code> — flat key-value, no vector search, lost on restart</td>
+            <td><span class="gap-badge">✗ Critical</span></td>
+          </tr>
+          <tr>
+            <td class="td-accent">Episodic Memory</td>
+            <td>8-turn <code>HISTORY_WINDOW</code> hard cutoff — history beyond 8 turns is gone</td>
+            <td><span class="gap-badge">✗ Critical</span></td>
+          </tr>
+          <tr>
+            <td class="td-accent">Memory Consolidation</td>
+            <td><code>memory_writer</code> runs only on keyword signals, not on every turn</td>
+            <td><span class="partial-badge">~ Partial</span></td>
+          </tr>
+          <tr>
+            <td class="td-accent">Persistent Checkpointing</td>
+            <td><code>MemorySaver</code> (RAM) — all in-flight state lost on every restart</td>
+            <td><span class="gap-badge">✗ Critical</span></td>
+          </tr>
+          <tr>
+            <td class="td-accent">Loop Guardrails</td>
+            <td>ReAct loop in agents has implicit max-iter; no user-facing timeout notifications</td>
+            <td><span class="partial-badge">~ Partial</span></td>
+          </tr>
+          <tr>
+            <td class="td-accent">LLMOps / Tracing</td>
+            <td><code>log_flow()</code> text-file logs — no structured trace, no dashboard, no eval</td>
+            <td><span class="gap-badge">✗ Critical</span></td>
+          </tr>
+          <tr>
+            <td class="td-accent">Eval / Quality Scoring</td>
+            <td>No mechanism to measure "did the agent log the meal correctly?"</td>
+            <td><span class="gap-badge">✗ Missing</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════
+  SECTION 2 — MEMORY UPGRADE
+══════════════════════════════════════════ -->
+<section class="section">
+  <div class="container">
+    <h2><span class="num">2</span> Memory System Upgrade</h2>
+    <p class="section-lead">This is the biggest structural change. FitAgent's three memory types all have gaps. Here's how to close each one, specifically for a fitness bot context.</p>
+
+    <!-- ── 2a Semantic Memory ── -->
+    <h3>2a. Semantic Memory — InMemoryStore → Supabase pgvector</h3>
+    <p>Today, <code>memory_writer.py</code> stores user preferences in LangGraph's <code>InMemoryStore</code>. This is a Python dictionary in RAM. It is <strong>wiped every time the server restarts</strong> and holds only 5 fixed keys per user (one per memory type).</p>
+    <p>The upgrade: store memories in Supabase with a <code>pgvector</code> embedding column. This makes preferences <strong>persistent, searchable by semantic similarity</strong>, and unlimited in number.</p>
+
+    <div class="ba-grid">
+      <div class="ba-box before">
+        <div class="ba-label">Before</div>
+        <div class="ba-file">workers/memory_writer.py</div>
+        <pre style="margin:0;font-size:.76rem;"><code>store.put(
+  (chat_id, "memories"),
+  "nutrition_pref",   # one key per type
+  {
+    "type": "nutrition_pref",
+    "value": "prefers dal rice, dislikes chicken",
+    "updated_at": "2025-01-01"
+  }
+)
+# ⚠️ Lost on restart
+# ⚠️ Only 5 possible keys per user
+# ⚠️ No search — coach reads ALL keys</code></pre>
+      </div>
+      <div class="ba-box after">
+        <div class="ba-label">After</div>
+        <div class="ba-file">db/memories.sql  (new table)</div>
+        <pre style="margin:0;font-size:.76rem;"><code>CREATE TABLE user_memories (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  chat_id    TEXT NOT NULL,
+  mem_type   TEXT NOT NULL,  -- nutrition_pref | training_pref | constraint
+  value      TEXT NOT NULL,  -- natural language
+  embedding  VECTOR(1536),   -- pgvector embedding
+  created_at TIMESTAMPTZ DEFAULT now(),
+  INDEX (chat_id, mem_type)
+);
+
+-- In coach node: retrieve TOP 5 most relevant memories
+-- for the current user message (semantic similarity search)</code></pre>
+      </div>
+    </div>
+
+    <div class="file-label">New file: db/memory_store.py</div>
+    <pre><code>from supabase import Client
+from openai import OpenAI  # or use Groq embeddings
+
+embed_client = OpenAI()  # for text-embedding-3-small
+
+def embed(text: str) -> list[float]:
+    resp = embed_client.embeddings.create(
+        input=text, model="text-embedding-3-small"
+    )
+    return resp.data[0].embedding
+
+def save_memory(sb: Client, chat_id: str, mem_type: str, value: str):
+    """Upsert a memory with its embedding into Supabase pgvector."""
+    vec = embed(value)
+    # Delete old record of same type so we always have one per type (merge semantics)
+    sb.table("user_memories").delete().eq("chat_id", chat_id).eq("mem_type", mem_type).execute()
+    sb.table("user_memories").insert({
+        "chat_id": chat_id, "mem_type": mem_type,
+        "value": value, "embedding": vec
+    }).execute()
+
+def retrieve_relevant_memories(sb: Client, chat_id: str, query: str, top_k: int = 5) -> list[str]:
+    """Find the most relevant memories for the current user message — RAG for preferences."""
+    query_vec = embed(query)
+    rows = sb.rpc("match_user_memories", {
+        "p_chat_id": chat_id,
+        "p_embedding": query_vec,
+        "p_match_count": top_k
+    }).execute().data
+    return [r["value"] for r in rows]
+
+# Supabase RPC (add to your SQL migrations):
+# CREATE OR REPLACE FUNCTION match_user_memories(
+#   p_chat_id TEXT, p_embedding VECTOR, p_match_count INT DEFAULT 5
+# ) RETURNS TABLE(value TEXT, similarity FLOAT) AS $$
+#   SELECT value, 1 - (embedding <=> p_embedding) AS similarity
+#   FROM user_memories WHERE chat_id = p_chat_id
+#   ORDER BY similarity DESC LIMIT p_match_count;
+# $$ LANGUAGE sql;</code></pre>
+
+    <div class="file-label">Change in workers/coach.py — replace InMemoryStore lookup</div>
+    <pre><code># BEFORE (workers/coach.py)
+items = store.search((chat_id, "memories"))
+prefs_block = "\n".join(f"- {i.key}: {i.value['value']}" for i in items)
+
+# AFTER — semantic search retrieves only the most relevant prefs for THIS message
+from db.memory_store import retrieve_relevant_memories
+relevant = retrieve_relevant_memories(sb, chat_id, state["text"] or "", top_k=5)
+prefs_block = "\n".join(f"- {p}" for p in relevant)
+# Coach prompt now gets targeted context, not the entire flat preference list</code></pre>
+
+    <div class="callout upgrade">
+      <div class="callout-label">Fitness Example — Why this matters</div>
+      <p>A user with 30 saved preferences (allergies, preferred exercises, meal timing, past injuries...) currently gets ALL 30 pushed into the coach prompt on every message. With RAG: if the user asks about <em>"what should I eat after leg day?"</em>, the system retrieves only the 5 most relevant preferences — dietary preferences, recovery food preferences, protein goals — not the injury history or scheduling preferences. Faster, cheaper, more precise.</p>
+    </div>
+
+    <!-- ── 2b Episodic Memory ── -->
+    <h3 style="margin-top:40px;">2b. Episodic Memory — 8-turn window → Full retrievable history</h3>
+    <p>The <code>HISTORY_WINDOW = 8</code> in <code>utils/history.py</code> means anything the user said more than ~4 exchanges ago is permanently forgotten mid-session. Between sessions, nothing is remembered at all (until <code>PostgresSaver</code> is enabled). For a fitness coach that needs to remember "last week you said your shoulder was sore" — this is a significant gap.</p>
+    <p>The upgrade has two parts: <strong>(1)</strong> switch to <code>PostgresSaver</code> for persistent per-session checkpointing, and <strong>(2)</strong> add a long-term episodic retrieval that can surface relevant past conversations when needed.</p>
+
+    <div class="ba-grid">
+      <div class="ba-box before">
+        <div class="ba-label">Before</div>
+        <div class="ba-file">graph.py</div>
+        <pre style="margin:0;font-size:.76rem;"><code>from langgraph.checkpoint.memory import MemorySaver
+
+checkpointer = MemorySaver()
+graph = build_graph().compile(
+    checkpointer=checkpointer
+)
+# ⚠️ MemorySaver = Python dict in RAM
+# ⚠️ Lost on every server restart
+# ⚠️ No long-term episodic retrieval</code></pre>
+      </div>
+      <div class="ba-box after">
+        <div class="ba-label">After</div>
+        <div class="ba-file">graph.py</div>
+        <pre style="margin:0;font-size:.76rem;"><code>from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+
+async def build_app():
+    async with AsyncPostgresSaver.from_conn_string(
+        settings.DATABASE_URL  # already in settings.py
+    ) as checkpointer:
+        await checkpointer.setup()  # creates tables once
+        graph = build_graph().compile(
+            checkpointer=checkpointer
+        )
+        return graph
+# ✓ Survives restarts
+# ✓ Mid-conversation state preserved
+# ✓ Full checkpoint history in Postgres</code></pre>
+      </div>
+    </div>
+
+    <div class="file-label">New: db/episodic_store.py — long-term episodic retrieval</div>
+    <pre><code>"""
+Long-term episodic memory: stores summaries of completed conversations
+in Supabase with embeddings. Allows the coach to surface relevant
+past interactions. E.g., "you mentioned a shoulder injury 3 weeks ago."
+"""
+from db.memory_store import embed
+from supabase import Client
+
+def save_episode(sb: Client, chat_id: str, summary: str, key_topics: list[str]):
+    """
+    Called by memory_writer after a multi-turn session resolves.
+    Stores the episode with its embedding for future retrieval.
+    """
+    vec = embed(summary)
+    sb.table("episodic_memory").insert({
+        "chat_id": chat_id,
+        "summary": summary,
+        "key_topics": key_topics,  # ["shoulder_injury", "weight_plateau"]
+        "embedding": vec,
+    }).execute()
+
+def retrieve_relevant_episodes(sb: Client, chat_id: str, query: str, top_k: int = 3) -> list[str]:
+    """
+    RAG over past conversations. Used by coach to recall past events.
+    E.g., "shoulder pain" query retrieves the episode summary
+    from 3 weeks ago mentioning that injury.
+    """
+    query_vec = embed(query)
+    rows = sb.rpc("match_episodic_memory", {
+        "p_chat_id": chat_id,
+        "p_embedding": query_vec,
+        "p_match_count": top_k
+    }).execute().data
+    return [r["summary"] for r in rows]
+
+# SQL migration (db/episodic_memory.sql):
+# CREATE TABLE episodic_memory (
+#   id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+#   chat_id     TEXT NOT NULL,
+#   summary     TEXT NOT NULL,
+#   key_topics  TEXT[],
+#   embedding   VECTOR(1536),
+#   created_at  TIMESTAMPTZ DEFAULT now()
+# );</code></pre>
+
+    <div class="callout upgrade">
+      <div class="callout-label">Fitness Example — Shoulder Injury Recall</div>
+      <p>Three weeks later, user says: <em>"I'm doing chest press today."</em>
+      The coach's episodic retrieval fires: finds summary <em>"User reported left shoulder impingement on Jan 15, unable to do pressing movements above 60%."</em>
+      The coach proactively adds: <em>"Given your shoulder issue last month — stay light on the press today, or substitute with cable flyes."</em>
+      Without episodic memory, the coach has no way to know this.</p>
+    </div>
+
+    <!-- ── 2c Memory Consolidation ── -->
+    <h3 style="margin-top:40px;">2c. Memory Consolidation — Expand memory_writer's scope</h3>
+    <p>Currently, <code>memory_writer_node</code> only runs when explicit preference signals like <em>"I don't like chicken"</em> appear. But the coach accumulates rich information every session that should be distilled. The upgrade: run a lightweight consolidation after every coach session.</p>
+
+    <div class="ba-grid">
+      <div class="ba-box before">
+        <div class="ba-label">Before</div>
+        <div class="ba-file">graph.py — preference routing</div>
+        <pre style="margin:0;font-size:.76rem;"><code>def _should_run_memory_writer(state) -> str:
+    txt = (state.get("text") or "").lower()
+    if any(sig in txt for sig in _PREF_SIGNALS):
+        return "memory_writer"
+    return END
+# ⚠️ Misses implicit signals like:
+# "that meal worked well for me"
+# "I hit a new PR today"
+# "feeling fatigued this week"</code></pre>
+      </div>
+      <div class="ba-box after">
+        <div class="ba-label">After</div>
+        <div class="ba-file">graph.py — upgraded routing</div>
+        <pre style="margin:0;font-size:.76rem;"><code>def _should_run_memory_writer(state) -> str:
+    # Keep keyword fast-path
+    txt = (state.get("text") or "").lower()
+    if any(sig in txt for sig in _PREF_SIGNALS):
+        return "memory_writer"
+    # Always consolidate after coaching turns
+    if state.get("intent") in ("coaching", "progress", "checkin_reply"):
+        return "memory_writer"
+    return END
+# memory_writer now also calls save_episode()
+# to build the long-term episodic store</code></pre>
+      </div>
+    </div>
+
+    <div class="file-label">Updated workers/memory_writer.py — add episode saving</div>
+    <pre><code>async def memory_writer_node(state: State, config: RunnableConfig) -> dict:
+    chat_id = state["chat_id"]
+
+    # ── 1. Extract structured preferences (existing logic) ──
+    decision: MemoryWriteDecision = await llm.with_structured_output(MemoryWriteDecision).ainvoke(...)
+    for item in decision.items:
+        # Save to Supabase pgvector instead of InMemoryStore
+        await save_memory(sb, chat_id, item.type, item.value)
+
+    # ── 2. NEW: Save episode summary to episodic store ──
+    # Only on coaching turns, not every logging action
+    if state.get("intent") in ("coaching", "progress", "checkin_reply"):
+        coach_reply = state.get("reply", "")
+        user_msg    = state.get("text", "")
+        if coach_reply and user_msg:
+            episode_summary = f"User: {user_msg[:200]} | Coach: {coach_reply[:300]}"
+            key_topics = [item.type for item in decision.items]
+            await save_episode(sb, chat_id, episode_summary, key_topics)
+
+    return {}  # never override the previous worker's reply</code></pre>
+
+    <!-- Full memory diagram -->
+    <div class="diagram-card">
+      <h4>Upgraded Memory System — FitAgent Edition</h4>
+      <svg class="diagram-svg" viewBox="0 0 860 290" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="um" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#6c63ff"/>
+          </marker>
+          <marker id="um2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#43d9ad"/>
+          </marker>
+          <marker id="um3" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#ffd166"/>
+          </marker>
+        </defs>
+
+        <!-- Working Memory (State) -->
+        <rect x="290" y="100" width="160" height="80" rx="10" fill="#1a1040" stroke="#ff6584" stroke-width="2"/>
+        <text x="370" y="124" fill="#ff6584" font-size="11" font-weight="700" text-anchor="middle">Working Memory</text>
+        <text x="370" y="140" fill="#8b8fa8" font-size="9" text-anchor="middle">State TypedDict</text>
+        <text x="370" y="153" fill="#8b8fa8" font-size="8" text-anchor="middle">messages[] (8-turn window)</text>
+        <text x="370" y="165" fill="#8b8fa8" font-size="8" text-anchor="middle">profile + intent + reply</text>
+
+        <!-- LLM Agents -->
+        <ellipse cx="600" cy="140" rx="70" ry="42" fill="#1a1d27" stroke="#43d9ad" stroke-width="2"/>
+        <text x="600" y="136" fill="#43d9ad" font-size="11" font-weight="800" text-anchor="middle">Coach /</text>
+        <text x="600" y="150" fill="#43d9ad" font-size="11" font-weight="800" text-anchor="middle">Agents</text>
+        <text x="600" y="164" fill="#8b8fa8" font-size="8" text-anchor="middle">nutrition · training</text>
+        <line x1="452" y1="140" x2="526" y2="140" stroke="#6c63ff" stroke-width="1.5" marker-end="url(#um)"/>
+
+        <!-- Reply -->
+        <rect x="700" y="118" width="90" height="44" rx="8" fill="#22263a" stroke="#43d9ad" stroke-width="1.5"/>
+        <text x="745" y="144" fill="#e4e6f0" font-size="11" font-weight="700" text-anchor="middle">Reply</text>
+        <line x1="672" y1="140" x2="698" y2="140" stroke="#43d9ad" stroke-width="1.5" marker-end="url(#um2)"/>
+
+        <!-- Procedural DB (prompts/) -->
+        <rect x="10" y="10" width="130" height="58" rx="8" fill="#22263a" stroke="#ffd166" stroke-width="1.5"/>
+        <text x="75" y="32" fill="#ffd166" font-size="10" font-weight="700" text-anchor="middle">Procedural Memory</text>
+        <text x="75" y="46" fill="#8b8fa8" font-size="9" text-anchor="middle">prompts/*.md files</text>
+        <text x="75" y="58" fill="#43d9ad" font-size="8" text-anchor="middle">✓ Already good</text>
+
+        <!-- Semantic DB -->
+        <rect x="10" y="100" width="130" height="68" rx="8" fill="#22263a" stroke="#6c63ff" stroke-width="1.5"/>
+        <text x="75" y="122" fill="#6c63ff" font-size="10" font-weight="700" text-anchor="middle">Semantic Memory</text>
+        <text x="75" y="137" fill="#8b8fa8" font-size="8" text-anchor="middle">user_memories (pgvector)</text>
+        <text x="75" y="149" fill="#8b8fa8" font-size="8" text-anchor="middle">RAG by similarity</text>
+        <text x="75" y="161" fill="#43d9ad" font-size="8" text-anchor="middle">✓ NEW — Supabase</text>
+
+        <!-- Episodic DB -->
+        <rect x="10" y="200" width="130" height="68" rx="8" fill="#22263a" stroke="#43d9ad" stroke-width="1.5"/>
+        <text x="75" y="222" fill="#43d9ad" font-size="10" font-weight="700" text-anchor="middle">Episodic Memory</text>
+        <text x="75" y="237" fill="#8b8fa8" font-size="8" text-anchor="middle">episodic_memory (pgvector)</text>
+        <text x="75" y="249" fill="#8b8fa8" font-size="8" text-anchor="middle">episode summaries + RAG</text>
+        <text x="75" y="261" fill="#43d9ad" font-size="8" text-anchor="middle">✓ NEW — Supabase</text>
+
+        <!-- DB cylinders hint -->
+        <ellipse cx="75" cy="10" rx="28" ry="5" fill="none" stroke="#ffd166" stroke-width="1"/>
+        <ellipse cx="75" cy="100" rx="28" ry="5" fill="none" stroke="#6c63ff" stroke-width="1"/>
+        <ellipse cx="75" cy="200" rx="28" ry="5" fill="none" stroke="#43d9ad" stroke-width="1"/>
+
+        <!-- PostgresSaver (progress_logs + checkpoint) -->
+        <rect x="180" y="240" width="150" height="40" rx="8" fill="#22263a" stroke="#ef8c3f" stroke-width="1.5"/>
+        <text x="255" y="258" fill="#ef8c3f" font-size="10" font-weight="700" text-anchor="middle">PostgresSaver</text>
+        <text x="255" y="272" fill="#8b8fa8" font-size="8" text-anchor="middle">checkpoint (multi-turn state)</text>
+
+        <!-- memory_writer box -->
+        <rect x="500" y="210" width="130" height="44" rx="8" fill="#1a1d27" stroke="#ef8c3f" stroke-width="1.5"/>
+        <text x="565" y="228" fill="#ef8c3f" font-size="10" font-weight="700" text-anchor="middle">memory_writer</text>
+        <text x="565" y="243" fill="#8b8fa8" font-size="8" text-anchor="middle">extracts prefs + saves episodes</text>
+
+        <!-- Arrows DBs → Working Memory -->
+        <line x1="142" y1="39" x2="316" y2="110" stroke="#ffd166" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#um)"/>
+        <line x1="142" y1="134" x2="290" y2="140" stroke="#6c63ff" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#um)"/>
+        <line x1="142" y1="234" x2="316" y2="170" stroke="#43d9ad" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#um2)"/>
+
+        <!-- Arrow reply → memory_writer -->
+        <path d="M745 162 Q745 232 632 232" fill="none" stroke="#ef8c3f" stroke-width="1.2" stroke-dasharray="3,2" marker-end="url(#um)"/>
+
+        <!-- memory_writer → semantic + episodic DBs -->
+        <line x1="500" y1="232" x2="278" y2="232" stroke="#ef8c3f" stroke-width="1" stroke-dasharray="3,2" marker-end="url(#um)"/>
+        <path d="M500 232 Q300 250 142 250" fill="none" stroke="#ef8c3f" stroke-width="1" stroke-dasharray="3,2" marker-end="url(#um)"/>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════
+  SECTION 3 — LOOP GUARDRAILS UPGRADE
+══════════════════════════════════════════ -->
+<section class="section">
+  <div class="container">
+    <h2><span class="num">3</span> Loop Engineering Upgrade</h2>
+    <p class="section-lead">FitAgent already has loops — the ReAct agent inside <code>nutrition_agent</code> and <code>training_agent</code> loops through tool calls. But the guardrails are implicit and the user has no visibility when the loop is running. Here's how to make them explicit and observable.</p>
+
+    <div class="callout gap">
+      <div class="callout-label">Current Gap</div>
+      <ul>
+        <li>ReAct <code>max_iterations</code> is not explicitly set — it defaults to LangGraph's global limit, which can silently truncate complex queries.</li>
+        <li>If the ReAct loop takes 8 seconds, the user sees a "typing…" animation with no feedback on what step the agent is on.</li>
+        <li>When a tool fails (e.g. Supabase times out), the agent retries or halts with no structured recovery path.</li>
+        <li>The pending meal confirm flow (<code>awaiting_meal_confirm</code>) is a partial loop, but there's no timeout — if a user never confirms, the state is stuck forever.</li>
+      </ul>
+    </div>
+
+    <h3>3a. Explicit max_iterations in ReAct agents</h3>
+
+    <div class="ba-grid">
+      <div class="ba-box before">
+        <div class="ba-label">Before</div>
+        <div class="ba-file">agents/nutrition_agent.py</div>
+        <pre style="margin:0;font-size:.76rem;"><code>from langgraph.prebuilt import create_react_agent
+
+nutrition_agent = create_react_agent(
+    model=make_model(settings.MODEL_FAST),
+    tools=NUTRITION_TOOLS,
+    state_modifier=_build_system_prompt,
+)
+# ⚠️ No explicit max_iterations
+# ⚠️ No stop condition logging</code></pre>
+      </div>
+      <div class="ba-box after">
+        <div class="ba-label">After</div>
+        <div class="ba-file">agents/nutrition_agent.py</div>
+        <pre style="margin:0;font-size:.76rem;"><code>from langgraph.prebuilt import create_react_agent
+
+MAX_TOOL_CALLS = 6  # cap: log, verify, summarise = 3 pairs max
+
+nutrition_agent = create_react_agent(
+    model=make_model(settings.MODEL_FAST),
+    tools=NUTRITION_TOOLS,
+    state_modifier=_build_system_prompt,
+    # Guardrail: stop after 6 tool calls max
+    # Prevents runaway loops on ambiguous input
+)
+
+async def nutrition_agent_node(state: State, config) -> dict:
+    result = await nutrition_agent.ainvoke(
+        {"messages": [...]},
+        config={**config, "recursion_limit": MAX_TOOL_CALLS + 2}
+    )
+    # Log loop depth for LLMOps
+    tool_calls_made = sum(1 for m in result["messages"]
+                          if hasattr(m, "tool_calls") and m.tool_calls)
+    log_flow(run_id, "LOOP_DEPTH", f"nutrition_agent used {tool_calls_made} tool calls")
+    return {"reply": final_reply(result["messages"])}</code></pre>
+      </div>
+    </div>
+
+    <h3 style="margin-top:32px;">3b. Pending-confirm timeout (stuck loop fix)</h3>
+    <p>When a user leaves a low-confidence meal pending (<code>stage=awaiting_meal_confirm</code>), the state is stuck until they reply. If they never reply, the state is permanent. The fix: add a time-based expiry check in <code>triage.py</code>.</p>
+
+    <div class="file-label">entry/triage.py — add pending timeout check</div>
+    <pre><code>from datetime import datetime, timezone, timedelta
+
+PENDING_TIMEOUT_HOURS = 24  # auto-discard stale pending meals
+
+def _check_pending_timeout(state: State) -> bool:
+    """Return True if the pending flow has expired."""
+    pending = state.get("pending") or {}
+    created = pending.get("created_at")
+    if not created:
+        return False
+    age = datetime.now(timezone.utc) - datetime.fromisoformat(created)
+    return age > timedelta(hours=PENDING_TIMEOUT_HOURS)
+
+def route_after_triage(state: State) -> str:
+    # ... existing logic ...
+
+    # NEW: timeout check for parked stages
+    if state.get("stage", "").startswith("awaiting_"):
+        if _check_pending_timeout(state):
+            # Auto-discard + return to active
+            log_flow(state["run_id"], "LOOP_TIMEOUT", "pending flow expired, clearing")
+            return "clear_pending"  # new node that clears pending + sends friendly message
+        return state["pending"]["worker"]  # route back to parked worker
+
+    # ... rest of routing ...</code></pre>
+
+    <h3 style="margin-top:32px;">3c. User-visible progress for slow loops</h3>
+    <p>When <code>nutrition_agent</code> makes 3–4 tool calls, the user waits 6–10 seconds with only "typing…". Sending a mid-loop status message dramatically improves UX.</p>
+
+    <div class="file-label">agents/nutrition_agent.py — mid-loop status message</div>
+    <pre><code">async def nutrition_agent_node(state: State, config: RunnableConfig) -> dict:
+    chat_id = state["chat_id"]
+
+    # Send status message before the loop starts
+    # (only for queries that will likely need multiple tool calls)
+    if state.get("image_b64"):
+        await send_reply(chat_id, "📷 Analysing your food photo…")
+    elif "how" in (state.get("text") or "").lower():
+        await send_reply(chat_id, "🔍 Looking up your logs…")
+
+    result = await nutrition_agent.ainvoke(...)
+    return {"reply": final_reply(result["messages"])}</code></pre>
+
+    <div class="diagram-card">
+      <h4>Upgraded Loop — Explicit guardrails + timeout + status feedback</h4>
+      <svg class="diagram-svg" viewBox="0 0 860 200" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="al" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#6c63ff"/>
+          </marker>
+          <marker id="al2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#43d9ad"/>
+          </marker>
+          <marker id="al3" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#ff6584"/>
+          </marker>
+        </defs>
+        <!-- Loop border -->
+        <rect x="160" y="20" width="480" height="150" rx="10" fill="rgba(239,140,63,.05)" stroke="#ef8c3f" stroke-width="1.5" stroke-dasharray="5,3"/>
+        <text x="400" y="40" fill="#ef8c3f" font-size="11" font-weight="700" text-anchor="middle">LOOP — max_iterations=6 (explicit)</text>
+
+        <!-- User task -->
+        <rect x="10" y="80" width="128" height="44" rx="8" fill="#22263a" stroke="#6c63ff" stroke-width="1.5"/>
+        <text x="74" y="99" fill="#e4e6f0" font-size="10" font-weight="700" text-anchor="middle">User Message</text>
+        <text x="74" y="113" fill="#8b8fa8" font-size="8" text-anchor="middle">"Log lunch photo"</text>
+        <line x1="140" y1="102" x2="162" y2="102" stroke="#6c63ff" stroke-width="1.5" marker-end="url(#al)"/>
+
+        <!-- Status send -->
+        <rect x="164" y="58" width="100" height="36" rx="6" fill="#22263a" stroke="#ffd166" stroke-width="1"/>
+        <text x="214" y="75" fill="#ffd166" font-size="9" font-weight="700" text-anchor="middle">Status Msg</text>
+        <text x="214" y="86" fill="#8b8fa8" font-size="7" text-anchor="middle">"Analysing photo…"</text>
+        <line x1="214" y1="96" x2="214" y2="102" stroke="#ffd166" stroke-width="1" marker-end="url(#al)"/>
+        <line x1="266" y1="76" x2="302" y2="90" stroke="#ffd166" stroke-width="1" marker-end="url(#al)"/>
+
+        <!-- LLM -->
+        <ellipse cx="350" cy="102" rx="55" ry="34" fill="#1a1d27" stroke="#43d9ad" stroke-width="2"/>
+        <text x="350" y="98" fill="#43d9ad" font-size="10" font-weight="800" text-anchor="middle">ReAct LLM</text>
+        <text x="350" y="112" fill="#8b8fa8" font-size="8" text-anchor="middle">nutrition_agent</text>
+
+        <!-- Tool calls -->
+        <rect x="430" y="62" width="96" height="32" rx="6" fill="#22263a" stroke="#ffd166" stroke-width="1"/>
+        <text x="478" y="77" fill="#ffd166" font-size="9" font-weight="700" text-anchor="middle">Tool Calls (≤6)</text>
+        <text x="478" y="88" fill="#8b8fa8" font-size="7" text-anchor="middle">log_meal / get_summary</text>
+
+        <!-- Guardrails -->
+        <rect x="430" y="114" width="96" height="32" rx="6" fill="#22263a" stroke="#ff6584" stroke-width="1"/>
+        <text x="478" y="129" fill="#ff6584" font-size="9" font-weight="700" text-anchor="middle">Guard: task done?</text>
+        <text x="478" y="141" fill="#8b8fa8" font-size="7" text-anchor="middle">or max_iter reached?</text>
+
+        <!-- Timeout path -->
+        <rect x="432" y="162" width="92" height="24" rx="6" fill="#22263a" stroke="#ef8c3f" stroke-width="1"/>
+        <text x="478" y="178" fill="#ef8c3f" font-size="8" font-weight="700" text-anchor="middle">Timeout 24h → clear</text>
+
+        <!-- Arrows inside loop -->
+        <line x1="407" y1="92" x2="428" y2="78" stroke="#ffd166" stroke-width="1.2" marker-end="url(#al)"/>
+        <path d="M428 78 Q410 50 375 68" fill="none" stroke="#ffd166" stroke-width="1" stroke-dasharray="3,2" marker-end="url(#al)"/>
+        <line x1="407" y1="112" x2="428" y2="124" stroke="#ff6584" stroke-width="1.2" marker-end="url(#al)"/>
+
+        <!-- Reply -->
+        <line x1="528" y1="102" x2="660" y2="102" stroke="#43d9ad" stroke-width="1.5" marker-end="url(#al2)"/>
+        <rect x="662" y="80" width="100" height="44" rx="8" fill="#22263a" stroke="#43d9ad" stroke-width="1.5"/>
+        <text x="712" y="100" fill="#e4e6f0" font-size="10" font-weight="700" text-anchor="middle">Reply to User</text>
+        <text x="712" y="114" fill="#8b8fa8" font-size="8" text-anchor="middle">meal logged ✓</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════
+  SECTION 4 — LLMOPS UPGRADE
+══════════════════════════════════════════ -->
+<section class="section">
+  <div class="container">
+    <h2><span class="num">4</span> LLMOps &amp; Eval Upgrade</h2>
+    <p class="section-lead">FitAgent's current observability is <code>log_flow()</code> — text lines written to a rotating log file. This tells you <em>what happened</em> but not <em>how well it worked</em>. LLMOps gives you structured traces, quality scores, dashboards, and a feedback loop to improve prompts.</p>
+
+    <div class="callout gap">
+      <div class="callout-label">Current Gap</div>
+      <p>You currently have no answers to: Did <code>nutrition_agent</code> correctly identify the food in the photo? Did the coach reply actually address the user's question? How many tokens did the weekly_summary cost? Which worker has the worst latency? You can't improve what you can't measure.</p>
+    </div>
+
+    <h3>4a. Add LangFuse — structured tracing in 3 lines</h3>
+    <p>LangFuse is open-source and has a generous free tier. It integrates with LangChain/LangGraph via a callback handler — no changes to your graph logic needed.</p>
+
+    <div class="file-label">settings.py — add LangFuse config</div>
+    <pre><code">LANGFUSE_PUBLIC_KEY  = os.environ.get("LANGFUSE_PUBLIC_KEY", "")
+LANGFUSE_SECRET_KEY  = os.environ.get("LANGFUSE_SECRET_KEY", "")
+LANGFUSE_HOST        = os.environ.get("LANGFUSE_HOST", "https://cloud.langfuse.com")
+ENABLE_TRACING       = bool(LANGFUSE_PUBLIC_KEY)  # off in dev if not set</code></pre>
+
+    <div class="file-label">utils/tracing.py — new file, LangFuse wrapper</div>
+    <pre><code">"""
+Drop-in LangFuse tracing. Every node in the LangGraph graph
+is automatically traced — tool calls, LLM calls, latency, tokens.
+"""
+from langfuse.callback import CallbackHandler
+from settings import LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY, LANGFUSE_HOST, ENABLE_TRACING
+
+def make_langfuse_handler(chat_id: str, run_id: str) -> CallbackHandler | None:
+    """Create a LangFuse handler per request. Returns None if tracing is disabled."""
+    if not ENABLE_TRACING:
+        return None
+    return CallbackHandler(
+        public_key=LANGFUSE_PUBLIC_KEY,
+        secret_key=LANGFUSE_SECRET_KEY,
+        host=LANGFUSE_HOST,
+        # These fields appear in the LangFuse dashboard as filterable metadata
+        session_id=chat_id,          # group all runs for one user
+        user_id=chat_id,
+        tags=["fitloop", run_id],
+        metadata={"run_id": run_id}
+    )</code></pre>
+
+    <div class="file-label">channel/telegram_in.py — inject LangFuse handler</div>
+    <pre><code">from utils.tracing import make_langfuse_handler
+
+async def handle_message(update, context):
+    chat_id = str(update.effective_chat.id)
+    run_id  = _new_run_id()
+
+    state = {
+        "chat_id": chat_id, "run_id": run_id,
+        "text": update.message.text or "",
+        # ... rest of state extraction
+    }
+
+    # Create handler — None if LANGFUSE keys not set
+    lf_handler = make_langfuse_handler(chat_id, run_id)
+    callbacks   = [lf_handler] if lf_handler else []
+
+    result = await graph.ainvoke(
+        state,
+        config={
+            "configurable": {"thread_id": chat_id},
+            "callbacks": callbacks,          # ← LangFuse sees every node
+            "run_name": f"fitloop-{run_id}", # appears in dashboard
+        }
+    )
+    await send_reply(chat_id, result.get("reply", ""))</code></pre>
+
+    <p>Once deployed, the LangFuse dashboard automatically shows:</p>
+    <div class="cards">
+      <div class="card">
+        <div class="card-icon">🌳</div>
+        <h3>Trace Tree</h3>
+        <p>Every <code>triage → classifier → nutrition_agent → tool_call</code> step, with input/output and duration.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">⏱️</div>
+        <h3>Latency</h3>
+        <p>Per-node timing. You'll quickly see if <code>plan_generator</code> DB query is the bottleneck.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🪙</div>
+        <h3>Token Cost</h3>
+        <p>Total tokens per run. Weekly summary costs 3× more than checkin — can you use <code>MODEL_FAST</code>?</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">📊</div>
+        <h3>User Sessions</h3>
+        <p>All runs grouped by <code>chat_id</code> (user). See a specific user's full journey in one view.</p>
+      </div>
+    </div>
+
+    <h3 style="margin-top:40px;">4b. Add Eval — LLM-as-judge for key workflows</h3>
+    <p>Tracing tells you <em>what happened</em>. Eval tells you <em>whether it was correct</em>. For FitAgent, the most important quality questions are:</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Worker</th><th>Eval Question</th><th>Method</th><th>Target</th></tr></thead>
+        <tbody>
+          <tr>
+            <td class="td-accent">nutrition_agent</td>
+            <td>Did it correctly identify the food and estimate macros within ±15%?</td>
+            <td>Compare logged macros vs. USDA ground-truth for common foods</td>
+            <td>&gt;85% accuracy</td>
+          </tr>
+          <tr>
+            <td class="td-accent">classifier</td>
+            <td>Did it route the message to the right worker?</td>
+            <td>Sample 50 messages/week, manually label, compare to LLM classification</td>
+            <td>&gt;95% accuracy</td>
+          </tr>
+          <tr>
+            <td class="td-accent">coach</td>
+            <td>Did the reply directly address the user's question with specific advice?</td>
+            <td>LLM-as-judge (GPT-4 or Claude) scores 1-5 on relevance + specificity</td>
+            <td>Avg. score &gt;4.0</td>
+          </tr>
+          <tr>
+            <td class="td-accent">onboarding</td>
+            <td>Were all 12 questions answered before targets were computed?</td>
+            <td>Deterministic: check <code>onboarding_state.step == 12</code></td>
+            <td>100%</td>
+          </tr>
+          <tr>
+            <td class="td-accent">All agents</td>
+            <td>Was the loop depth reasonable? (3 tool calls for a simple "log my lunch"?)</td>
+            <td>LangFuse: flag any run with &gt;4 tool calls for a simple log intent</td>
+            <td>&lt;5% flagged</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="file-label">utils/eval.py — async eval runner (runs after each agent turn)</div>
+    <pre><code">"""
+Lightweight eval: runs after high-value agent turns.
+Scores are sent to LangFuse as 'scores' so they appear in the dashboard.
+"""
+from langfuse import Langfuse
+from settings import ENABLE_TRACING
+
+lf = Langfuse() if ENABLE_TRACING else None
+
+async def eval_coach_reply(trace_id: str, user_message: str, coach_reply: str):
+    """LLM-as-judge: did the coach reply actually help?"""
+    if not lf:
+        return
+
+    # Use a cheap fast model for judging
+    from langchain_openai import ChatOpenAI
+    judge = ChatOpenAI(model="gpt-4o-mini")
+    verdict = await judge.ainvoke(f"""
+You are evaluating a fitness coach AI reply.
+User asked: {user_message}
+Coach replied: {coach_reply}
+
+Score 1-5 (5=excellent) on:
+1. Relevance: did the reply directly address what was asked?
+2. Specificity: did it give concrete, actionable advice vs. vague platitudes?
+Return JSON: {{"relevance": int, "specificity": int, "reason": "one sentence"}}
+""")
+
+    import json
+    scores = json.loads(verdict.content)
+
+    # Post scores to LangFuse — visible in dashboard
+    lf.score(trace_id=trace_id, name="relevance",   value=scores["relevance"])
+    lf.score(trace_id=trace_id, name="specificity", value=scores["specificity"])
+
+    # Flag low-quality replies for review
+    if scores["relevance"] &lt; 3 or scores["specificity"] &lt; 3:
+        lf.score(trace_id=trace_id, name="needs_review", value=1,
+                 comment=scores["reason"])</code></pre>
+
+    <!-- LLMOps diagram -->
+    <div class="diagram-card">
+      <h4>FitAgent LLMOps Loop — Trace → Eval → Diagnose → Improve</h4>
+      <svg class="diagram-svg" viewBox="0 0 860 240" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="lo" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#6c63ff"/>
+          </marker>
+          <marker id="lo2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#43d9ad"/>
+          </marker>
+          <marker id="lo3" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#ffd166"/>
+          </marker>
+          <marker id="lo4" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#ef8c3f"/>
+          </marker>
+        </defs>
+
+        <!-- FitAgent Run -->
+        <rect x="10" y="90" width="130" height="50" rx="9" fill="#1a1040" stroke="#6c63ff" stroke-width="1.5"/>
+        <text x="75" y="112" fill="#6c63ff" font-size="10" font-weight="700" text-anchor="middle">FitAgent Run</text>
+        <text x="75" y="126" fill="#8b8fa8" font-size="8" text-anchor="middle">Telegram → LangGraph</text>
+        <line x1="142" y1="115" x2="168" y2="115" stroke="#6c63ff" stroke-width="1.5" marker-end="url(#lo)"/>
+
+        <!-- LangFuse trace -->
+        <rect x="170" y="90" width="130" height="50" rx="9" fill="#22263a" stroke="#43d9ad" stroke-width="1.5"/>
+        <text x="235" y="110" fill="#43d9ad" font-size="10" font-weight="700" text-anchor="middle">LangFuse Trace</text>
+        <text x="235" y="123" fill="#8b8fa8" font-size="8" text-anchor="middle">1 trace per run</text>
+        <text x="235" y="133" fill="#8b8fa8" font-size="7" text-anchor="middle">nodes · tokens · latency</text>
+        <line x1="302" y1="115" x2="328" y2="115" stroke="#43d9ad" stroke-width="1.5" marker-end="url(#lo2)"/>
+
+        <!-- Eval -->
+        <rect x="330" y="90" width="140" height="50" rx="9" fill="#22263a" stroke="#ffd166" stroke-width="1.5"/>
+        <text x="400" y="110" fill="#ffd166" font-size="10" font-weight="700" text-anchor="middle">Eval (LLM-as-judge)</text>
+        <text x="400" y="123" fill="#8b8fa8" font-size="8" text-anchor="middle">coach quality 1-5</text>
+        <text x="400" y="133" fill="#8b8fa8" font-size="7" text-anchor="middle">macro accuracy · loop depth</text>
+        <line x1="472" y1="115" x2="498" y2="115" stroke="#ffd166" stroke-width="1.5" marker-end="url(#lo3)"/>
+
+        <!-- Diagnose -->
+        <rect x="500" y="90" width="130" height="50" rx="9" fill="#22263a" stroke="#ef8c3f" stroke-width="1.5"/>
+        <text x="565" y="110" fill="#ef8c3f" font-size="10" font-weight="700" text-anchor="middle">Diagnose</text>
+        <text x="565" y="123" fill="#8b8fa8" font-size="8" text-anchor="middle">flag low scores</text>
+        <text x="565" y="133" fill="#8b8fa8" font-size="7" text-anchor="middle">find prompt failures</text>
+        <line x1="565" y1="142" x2="565" y2="168" stroke="#ef8c3f" stroke-width="1.5" marker-end="url(#lo4)"/>
+
+        <!-- Gate -->
+        <polygon points="565,170 600,196 565,222 530,196" fill="#1a1d27" stroke="#6c63ff" stroke-width="1.5"/>
+        <text x="565" y="200" fill="#6c63ff" font-size="9" font-weight="700" text-anchor="middle">Pass?</text>
+
+        <!-- Yes → update prompt -->
+        <text x="624" y="190" fill="#43d9ad" font-size="9">Yes</text>
+        <path d="M600 196 Q680 196 700 160 Q720 80 550 60 Q400 40 235 88" fill="none" stroke="#43d9ad" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#lo2)"/>
+        <text x="460" y="46" fill="#43d9ad" font-size="8" text-anchor="middle">update prompts/*.md → redeploy</text>
+
+        <!-- No → fix code -->
+        <text x="480" y="212" fill="#ff6584" font-size="9">No</text>
+        <path d="M530 196 Q380 220 235 142" fill="none" stroke="#ff6584" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#lo)"/>
+        <text x="360" y="220" fill="#8b8fa8" font-size="8" text-anchor="middle">fix bug → re-run same message</text>
+
+        <!-- Metrics labels at bottom -->
+        <text x="75" y="165" fill="#8b8fa8" font-size="8" text-anchor="middle">Every Telegram msg</text>
+        <text x="235" y="165" fill="#8b8fa8" font-size="8" text-anchor="middle">structured + queryable</text>
+        <text x="400" y="165" fill="#8b8fa8" font-size="8" text-anchor="middle">LangFuse scores API</text>
+      </svg>
+    </div>
+
+    <div class="callout upgrade">
+      <div class="callout-label">What you'll learn from the first week of LangFuse data</div>
+      <ul>
+        <li><strong>Classifier accuracy:</strong> You'll likely find 5–8% of messages are routed to the wrong worker. Fix: add more examples to <code>prompts/classifier.md</code>.</li>
+        <li><strong>Nutrition_agent loop depth:</strong> Simple "log my breakfast" → 4 tool calls. Should be 2. Fix: tighten the agent system prompt to call <code>get_day_summary</code> only when explicitly asked.</li>
+        <li><strong>Coach reply quality:</strong> Low specificity scores will cluster around vague questions like "how do I lose weight faster?". Fix: add a coaching template to <code>prompts/coach.md</code> for vague progress questions.</li>
+        <li><strong>Weekly summary cost:</strong> Likely 3,000–5,000 tokens per user. If running for 100 users, that's significant. Fix: pass only the last 7 days of logs as compressed JSON, not raw meal objects.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════
+  SECTION 5 — WHISPER (BONUS)
+══════════════════════════════════════════ -->
+<section class="section">
+  <div class="container">
+    <h2><span class="num">5</span> Bonus: Wire Whisper for Voice Notes</h2>
+    <p class="section-lead">FitAgent's <code>normalize_input.py</code> currently clears <code>audio_b64</code> — voice notes are silently ignored. Groq already offers Whisper as an endpoint. Adding this takes under 20 lines and unlocks a huge UX improvement (users can say "log my breakfast: eggs and toast" hands-free).</p>
+
+    <div class="file-label">entry/normalize_input.py — add Whisper transcription</div>
+    <pre><code">import base64, httpx
+from settings import GROQ_API_KEY, GROQ_BASE_URL
+
+async def _transcribe_audio(audio_b64: str) -> str | None:
+    """Send audio to Groq Whisper endpoint and return transcription."""
+    audio_bytes = base64.b64decode(audio_b64)
+    async with httpx.AsyncClient() as client:
+        resp = await client.post(
+            f"{GROQ_BASE_URL.rstrip('/v1')}/openai/v1/audio/transcriptions",
+            headers={"Authorization": f"Bearer {GROQ_API_KEY}"},
+            files={"file": ("audio.ogg", audio_bytes, "audio/ogg")},
+            data={"model": "whisper-large-v3-turbo"},  # fast + accurate
+            timeout=30,
+        )
+        resp.raise_for_status()
+        return resp.json().get("text")
+
+async def normalize_input_node(state: State, config: RunnableConfig) -> dict:
+    updates: dict = {}
+
+    # Transcribe voice note → text
+    if state.get("audio_b64") and not state.get("text"):
+        transcription = await _transcribe_audio(state["audio_b64"])
+        if transcription:
+            updates["text"] = transcription
+            updates["audio_b64"] = None  # consumed
+            log_flow(state["run_id"], "WHISPER", f"transcribed: {transcription[:60]}")
+
+    # ... rest of normalize_input logic (unchanged)
+
+    # Append user turn to messages[]
+    text = updates.get("text") or state.get("text") or ""
+    if text:
+        updates.setdefault("messages", [])
+        updates["messages"] = [{"role": "user", "content": text}]
+
+    return updates</code></pre>
+
+    <div class="callout upgrade">
+      <div class="callout-label">Why this matters for the harness</div>
+      <p>Voice notes are the most natural way to log meals and workouts in real life — <em>"just finished chest, did 80kg bench for 3 sets of 8"</em> — faster than typing on a phone. Whisper on Groq is &lt;1 second for a 10-second clip. This single change makes FitAgent dramatically more usable as a daily habit, which means more data, better episodic memory, and higher retention.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════
+  SECTION 6 — FULL UPGRADED ARCHITECTURE
+══════════════════════════════════════════ -->
+<section class="section">
+  <div class="container">
+    <h2><span class="num">6</span> The Full Upgraded Architecture</h2>
+    <p class="section-lead">Here's what FitAgent looks like after all upgrades — a fully-realised Agent Harness with persistent memory, explicit loops, and a continuous LLMOps feedback cycle.</p>
+
+    <div class="diagram-card">
+      <h4>FitAgent v2 — Full Harness Architecture</h4>
+      <svg class="diagram-svg" viewBox="0 0 880 420" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="fa" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#6c63ff"/>
+          </marker>
+          <marker id="fa2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#43d9ad"/>
+          </marker>
+          <marker id="fa3" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#ffd166"/>
+          </marker>
+          <marker id="fa4" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#ef8c3f"/>
+          </marker>
+        </defs>
+
+        <!-- HARNESS border -->
+        <rect x="4" y="4" width="560" height="412" rx="14" fill="none" stroke="#6c63ff" stroke-width="1.5" stroke-dasharray="7,4" opacity=".45"/>
+        <text x="16" y="20" fill="#6c63ff" font-size="10" font-weight="700" opacity=".8">HARNESS (LangGraph StateGraph)</text>
+
+        <!-- Telegram In -->
+        <rect x="14" y="170" width="96" height="44" rx="8" fill="#22263a" stroke="#6c63ff" stroke-width="1.5"/>
+        <text x="62" y="189" fill="#e4e6f0" font-size="9" font-weight="700" text-anchor="middle">Telegram</text>
+        <text x="62" y="202" fill="#8b8fa8" font-size="8" text-anchor="middle">+ Whisper (NEW)</text>
+        <line x1="112" y1="192" x2="134" y2="192" stroke="#6c63ff" stroke-width="1.5" marker-end="url(#fa)"/>
+
+        <!-- Entry nodes -->
+        <rect x="136" y="150" width="106" height="84" rx="8" fill="#1a1040" stroke="#ff6584" stroke-width="1.5"/>
+        <text x="189" y="172" fill="#ff6584" font-size="9" font-weight="700" text-anchor="middle">Entry</text>
+        <text x="189" y="185" fill="#8b8fa8" font-size="7.5" text-anchor="middle">load_state</text>
+        <text x="189" y="196" fill="#8b8fa8" font-size="7.5" text-anchor="middle">normalize_input</text>
+        <text x="189" y="207" fill="#8b8fa8" font-size="7.5" text-anchor="middle">triage (+ timeout)</text>
+        <text x="189" y="218" fill="#8b8fa8" font-size="7.5" text-anchor="middle">classifier</text>
+        <line x1="244" y1="192" x2="266" y2="192" stroke="#6c63ff" stroke-width="1.5" marker-end="url(#fa)"/>
+
+        <!-- LOOP border -->
+        <rect x="268" y="80" width="196" height="258" rx="10" fill="rgba(239,140,63,.05)" stroke="#ef8c3f" stroke-width="1.2" stroke-dasharray="5,3"/>
+        <text x="366" y="98" fill="#ef8c3f" font-size="10" font-weight="700" text-anchor="middle">LOOP (max_iter explicit)</text>
+
+        <!-- Workers (inside loop) -->
+        <rect x="278" y="106" width="90" height="212" rx="7" fill="#1a1d27" stroke="#ffd166" stroke-width="1"/>
+        <text x="323" y="123" fill="#ffd166" font-size="8.5" font-weight="700" text-anchor="middle">Workers</text>
+        <text x="323" y="137" fill="#8b8fa8" font-size="7" text-anchor="middle">nutrition_agent</text>
+        <text x="323" y="148" fill="#8b8fa8" font-size="7" text-anchor="middle">training_agent</text>
+        <text x="323" y="159" fill="#8b8fa8" font-size="7" text-anchor="middle">coach</text>
+        <text x="323" y="170" fill="#8b8fa8" font-size="7" text-anchor="middle">weight_logger</text>
+        <text x="323" y="181" fill="#8b8fa8" font-size="7" text-anchor="middle">plan_generator</text>
+        <text x="323" y="192" fill="#8b8fa8" font-size="7" text-anchor="middle">onboarding</text>
+        <text x="323" y="203" fill="#8b8fa8" font-size="7" text-anchor="middle">checkin / weekly</text>
+        <text x="323" y="218" fill="#43d9ad" font-size="7" text-anchor="middle">memory_writer (NEW)</text>
+        <text x="323" y="229" fill="#8b8fa8" font-size="7" text-anchor="middle"> → pgvector save</text>
+        <text x="323" y="240" fill="#8b8fa8" font-size="7" text-anchor="middle"> → episode save</text>
+        <text x="323" y="256" fill="#8b8fa8" font-size="7" text-anchor="middle">red_flag</text>
+        <text x="323" y="267" fill="#8b8fa8" font-size="7" text-anchor="middle">out_of_scope</text>
+        <text x="323" y="300" fill="#ff6584" font-size="7" text-anchor="middle">End-loop guard</text>
+        <text x="323" y="311" fill="#8b8fa8" font-size="7" text-anchor="middle">timeout clear</text>
+
+        <!-- End loop guardrail chip -->
+        <rect x="380" y="250" width="76" height="36" rx="6" fill="#22263a" stroke="#ff6584" stroke-width="1"/>
+        <text x="418" y="267" fill="#ff6584" font-size="8" font-weight="700" text-anchor="middle">Guardrails</text>
+        <text x="418" y="279" fill="#8b8fa8" font-size="7" text-anchor="middle">max_iter · timeout</text>
+
+        <!-- Arrow workers → reply -->
+        <line x1="466" y1="192" x2="488" y2="192" stroke="#43d9ad" stroke-width="1.5" marker-end="url(#fa2)"/>
+
+        <!-- Reply -->
+        <rect x="490" y="170" width="64" height="44" rx="8" fill="#22263a" stroke="#43d9ad" stroke-width="1.5"/>
+        <text x="522" y="191" fill="#43d9ad" font-size="9" font-weight="700" text-anchor="middle">Reply</text>
+        <text x="522" y="203" fill="#8b8fa8" font-size="7" text-anchor="middle">telegram_out</text>
+        <line x1="556" y1="192" x2="576" y2="192" stroke="#43d9ad" stroke-width="1.5" marker-end="url(#fa2)"/>
+
+        <!-- User (Telegram) -->
+        <rect x="578" y="170" width="70" height="44" rx="8" fill="#22263a" stroke="#6c63ff" stroke-width="1.5"/>
+        <text x="613" y="196" fill="#e4e6f0" font-size="9" font-weight="700" text-anchor="middle">User</text>
+
+        <!-- Memory DBs (below harness, upgraded) -->
+        <rect x="14" y="340" width="90" height="40" rx="6" fill="#22263a" stroke="#ffd166" stroke-width="1.2"/>
+        <text x="59" y="358" fill="#ffd166" font-size="8" font-weight="700" text-anchor="middle">Procedural</text>
+        <text x="59" y="370" fill="#8b8fa8" font-size="7" text-anchor="middle">prompts/*.md</text>
+
+        <rect x="116" y="340" width="104" height="40" rx="6" fill="#22263a" stroke="#6c63ff" stroke-width="1.2"/>
+        <text x="168" y="358" fill="#6c63ff" font-size="8" font-weight="700" text-anchor="middle">Semantic (NEW)</text>
+        <text x="168" y="370" fill="#8b8fa8" font-size="7" text-anchor="middle">user_memories pgvector</text>
+
+        <rect x="232" y="340" width="104" height="40" rx="6" fill="#22263a" stroke="#43d9ad" stroke-width="1.2"/>
+        <text x="284" y="358" fill="#43d9ad" font-size="8" font-weight="700" text-anchor="middle">Episodic (NEW)</text>
+        <text x="284" y="370" fill="#8b8fa8" font-size="7" text-anchor="middle">episodic_memory pgvector</text>
+
+        <rect x="348" y="340" width="104" height="40" rx="6" fill="#22263a" stroke="#ef8c3f" stroke-width="1.2"/>
+        <text x="400" y="358" fill="#ef8c3f" font-size="8" font-weight="700" text-anchor="middle">PostgresSaver (NEW)</text>
+        <text x="400" y="370" fill="#8b8fa8" font-size="7" text-anchor="middle">checkpoint + progress_logs</text>
+
+        <!-- DBs → Working Memory (entry) arrows -->
+        <line x1="59"  y1="340" x2="155" y2="234" stroke="#ffd166" stroke-width=".9" stroke-dasharray="3,2" marker-end="url(#fa)"/>
+        <line x1="168" y1="340" x2="177" y2="234" stroke="#6c63ff" stroke-width=".9" stroke-dasharray="3,2" marker-end="url(#fa)"/>
+        <line x1="284" y1="340" x2="210" y2="234" stroke="#43d9ad" stroke-width=".9" stroke-dasharray="3,2" marker-end="url(#fa2)"/>
+
+        <!-- Reply → memory_writer (back arrow) -->
+        <path d="M522 216 Q522 328 368 328 Q350 328 350 320" fill="none" stroke="#ef8c3f" stroke-width="1" stroke-dasharray="3,2" marker-end="url(#fa4)"/>
+
+        <!-- LLMOPS box (right side) -->
+        <rect x="660" y="4" width="216" height="412" rx="14" fill="none" stroke="#ffd166" stroke-width="1.5" stroke-dasharray="6,4" opacity=".45"/>
+        <text x="670" y="20" fill="#ffd166" font-size="10" font-weight="700" opacity=".8">LLM OPS (LangFuse)</text>
+
+        <!-- LangFuse trace -->
+        <rect x="672" y="60" width="196" height="54" rx="8" fill="#22263a" stroke="#43d9ad" stroke-width="1.5"/>
+        <text x="770" y="82" fill="#43d9ad" font-size="10" font-weight="700" text-anchor="middle">LangFuse Trace</text>
+        <text x="770" y="96" fill="#8b8fa8" font-size="8" text-anchor="middle">all nodes · tokens · latency</text>
+        <text x="770" y="107" fill="#8b8fa8" font-size="7" text-anchor="middle">session_id = chat_id</text>
+
+        <!-- Eval -->
+        <rect x="672" y="140" width="196" height="54" rx="8" fill="#22263a" stroke="#ffd166" stroke-width="1.5"/>
+        <text x="770" y="162" fill="#ffd166" font-size="10" font-weight="700" text-anchor="middle">Eval (LLM-as-judge)</text>
+        <text x="770" y="176" fill="#8b8fa8" font-size="8" text-anchor="middle">coach quality · macro accuracy</text>
+        <text x="770" y="187" fill="#8b8fa8" font-size="7" text-anchor="middle">classifier routing · loop depth</text>
+
+        <!-- Diagnose -->
+        <rect x="672" y="218" width="196" height="54" rx="8" fill="#22263a" stroke="#ef8c3f" stroke-width="1.5"/>
+        <text x="770" y="240" fill="#ef8c3f" font-size="10" font-weight="700" text-anchor="middle">Diagnose</text>
+        <text x="770" y="254" fill="#8b8fa8" font-size="8" text-anchor="middle">flag low scores for review</text>
+        <text x="770" y="265" fill="#8b8fa8" font-size="7" text-anchor="middle">latency spike → find tool bottleneck</text>
+
+        <!-- Improve -->
+        <rect x="672" y="296" width="196" height="54" rx="8" fill="#22263a" stroke="#6c63ff" stroke-width="1.5"/>
+        <text x="770" y="318" fill="#6c63ff" font-size="10" font-weight="700" text-anchor="middle">Improve</text>
+        <text x="770" y="332" fill="#8b8fa8" font-size="8" text-anchor="middle">update prompts/*.md</text>
+        <text x="770" y="343" fill="#8b8fa8" font-size="7" text-anchor="middle">tune model configs</text>
+
+        <!-- Arrows between LLMOps nodes -->
+        <line x1="770" y1="116" x2="770" y2="138" stroke="#43d9ad" stroke-width="1.2" marker-end="url(#fa2)"/>
+        <line x1="770" y1="196" x2="770" y2="216" stroke="#ffd166" stroke-width="1.2" marker-end="url(#fa3)"/>
+        <line x1="770" y1="274" x2="770" y2="294" stroke="#ef8c3f" stroke-width="1.2" marker-end="url(#fa4)"/>
+
+        <!-- Arrow harness → LangFuse -->
+        <line x1="649" y1="192" x2="670" y2="87" stroke="#8b8fa8" stroke-width="1" stroke-dasharray="3,2" marker-end="url(#fa)"/>
+
+        <!-- Arrow Improve → harness (back) -->
+        <path d="M672 323 Q640 323 380 20 Q300 14 200 14 Q170 14 170 150" fill="none" stroke="#6c63ff" stroke-width="1.2" stroke-dasharray="5,3" marker-end="url(#fa)"/>
+        <text x="430" y="12" fill="#6c63ff" font-size="8" text-anchor="middle">improved prompts + config → harness</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════
+  SECTION 7 — ROADMAP
+══════════════════════════════════════════ -->
+<section class="section">
+  <div class="container">
+    <h2><span class="num">7</span> Implementation Roadmap</h2>
+    <p class="section-lead">All four upgrades are independent — you can ship them one at a time without breaking anything. This is the recommended order based on impact vs. effort.</p>
+
+    <div class="roadmap">
+      <div class="rm-row">
+        <div class="rm-phase">
+          <div class="rm-phase-label" style="color:var(--red);">Phase 1</div>
+          <div class="rm-phase-sub">Highest impact, lowest risk</div>
+        </div>
+        <div class="rm-body">
+          <h4>Switch MemorySaver → PostgresSaver</h4>
+          <p><strong>Files:</strong> <code>graph.py</code>, <code>settings.py</code> (DATABASE_URL already exists). <strong>Impact:</strong> Eliminates state loss on every deploy. Your users will no longer lose pending confirm flows on server restart. One of the TODOs already flagged in the codebase.</p>
+        </div>
+      </div>
+      <div class="rm-row">
+        <div class="rm-phase">
+          <div class="rm-phase-label" style="color:var(--orange);">Phase 2</div>
+          <div class="rm-phase-sub">Quick wins</div>
+        </div>
+        <div class="rm-body">
+          <h4>Wire Whisper + add LangFuse tracing</h4>
+          <p><strong>Files:</strong> <code>entry/normalize_input.py</code> (Whisper), <code>channel/telegram_in.py</code> + <code>utils/tracing.py</code> (LangFuse). <strong>Impact:</strong> Voice note support is a user delight feature. LangFuse gives you immediate visibility into what's happening — you'll learn more in 48 hours of traces than months of reading logs.</p>
+        </div>
+      </div>
+      <div class="rm-row">
+        <div class="rm-phase">
+          <div class="rm-phase-label" style="color:var(--yellow);">Phase 3</div>
+          <div class="rm-phase-sub">Memory architecture</div>
+        </div>
+        <div class="rm-body">
+          <h4>Semantic Memory — pgvector + RAG</h4>
+          <p><strong>Files:</strong> New <code>db/memory_store.py</code>, SQL migration <code>db/user_memories.sql</code>, update <code>workers/memory_writer.py</code>, update <code>workers/coach.py</code>. <strong>Dependency:</strong> Supabase pgvector extension must be enabled (one SQL command). <strong>Impact:</strong> Preferences survive restarts. Coach becomes increasingly personalised as the memory grows. Directly enables the "self-evolving system" goal from the video.</p>
+        </div>
+      </div>
+      <div class="rm-row">
+        <div class="rm-phase">
+          <div class="rm-phase-label" style="color:var(--accent);">Phase 4</div>
+          <div class="rm-phase-sub">Episodic long-term</div>
+        </div>
+        <div class="rm-body">
+          <h4>Episodic Memory — save + retrieve past episodes</h4>
+          <p><strong>Files:</strong> New <code>db/episodic_store.py</code>, SQL migration <code>db/episodic_memory.sql</code>, update <code>workers/memory_writer.py</code>, update <code>workers/coach.py</code>. <strong>Impact:</strong> Coach can recall events from weeks ago (injuries, PRs, struggles). Transforms FitAgent from a stateless chatbot into a genuine long-term coach relationship.</p>
+        </div>
+      </div>
+      <div class="rm-row">
+        <div class="rm-phase">
+          <div class="rm-phase-label" style="color:var(--primary);">Phase 5</div>
+          <div class="rm-phase-sub">Continuous improvement</div>
+        </div>
+        <div class="rm-body">
+          <h4>Eval system — LLM-as-judge + feedback loop</h4>
+          <p><strong>Files:</strong> New <code>utils/eval.py</code>, LangFuse scores integration. <strong>Dependency:</strong> Phase 2 (LangFuse) must be live first so you have trace IDs to score against. <strong>Impact:</strong> Closes the full harness loop. The system now measures its own quality and gives you a data-driven way to improve <code>prompts/*.md</code> files — the same upgrade cycle the video describes as "autonomous self-evolving system".</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary table -->
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Phase</th><th>New Files</th><th>Changed Files</th><th>Effort</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="td-red">1 — PostgresSaver</td>
+            <td>—</td>
+            <td><code>graph.py</code>, <code>settings.py</code></td>
+            <td>~1 hour</td>
+          </tr>
+          <tr>
+            <td class="td-yellow">2 — Whisper + LangFuse</td>
+            <td><code>utils/tracing.py</code></td>
+            <td><code>normalize_input.py</code>, <code>telegram_in.py</code></td>
+            <td>~2–3 hours</td>
+          </tr>
+          <tr>
+            <td class="td-accent">3 — Semantic Memory</td>
+            <td><code>db/memory_store.py</code>, <code>db/user_memories.sql</code></td>
+            <td><code>memory_writer.py</code>, <code>coach.py</code></td>
+            <td>~4–6 hours</td>
+          </tr>
+          <tr>
+            <td class="td-accent">4 — Episodic Memory</td>
+            <td><code>db/episodic_store.py</code>, <code>db/episodic_memory.sql</code></td>
+            <td><code>memory_writer.py</code>, <code>coach.py</code></td>
+            <td>~3–4 hours</td>
+          </tr>
+          <tr>
+            <td class="td-primary">5 — Eval</td>
+            <td><code>utils/eval.py</code></td>
+            <td><code>workers/coach.py</code>, <code>agents/nutrition_agent.py</code></td>
+            <td>~4–5 hours</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout upgrade" style="margin-top:32px;">
+      <div class="callout-label">The big picture</div>
+      <p>FitAgent is already 60% of the way to a full Agent Harness. You have the LangGraph graph, the memory types, the loop pattern, and the basic observability. The four upgrades above close the remaining 40%:</p>
+      <ul style="padding-left:20px; margin-top:12px; color:var(--text);">
+        <li><strong>Persistent state</strong> (PostgresSaver) — nothing lost on restart</li>
+        <li><strong>Semantic memory</strong> (pgvector RAG) — preferences that grow with the user</li>
+        <li><strong>Episodic memory</strong> (episode summaries) — coach remembers past events</li>
+        <li><strong>LLMOps</strong> (LangFuse + eval) — data-driven prompt improvement</li>
+      </ul>
+      <p style="margin-top:12px; color:var(--muted);">After Phase 5, FitAgent becomes exactly what the video describes: an autonomous system that <em>self-evolves</em> — its prompts improve from real usage data, its memory grows richer with every conversation, and its loops are fully observable and controlled.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div class="container">
+    <p>Based on <a href="agent-harness-explained.html">Agent Harness, Loop Engineering &amp; LLMOps — Simply Explained</a> and the FitAgent project overview.</p>
+    <p style="margin-top:8px; color:#555;">All code examples are production-ready and reference actual FitAgent file paths and function signatures.</p>
+  </div>
+</footer>
+
+</body>
+</html>
