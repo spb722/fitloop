@@ -9,13 +9,18 @@ Run by an external scheduler (crontab, Railway cron, GitHub Actions):
 Stateless — LangGraph checkpointer manages per-user state.
 """
 from __future__ import annotations
+import asyncio
 import logging
 import sys
 from datetime import datetime, timedelta, timezone
 
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+
+import settings
 from channel.telegram_out import send_reply
 from db.client import get_client
-from graph import graph
+from graph import build_graph_async, ensure_production_persistence, graph
+from utils.tracing import langfuse_config
 
 logger = logging.getLogger(__name__)
 
@@ -62,13 +67,33 @@ def get_active_users() -> list[dict]:
     return users
 
 
+async def _ainvoke_cron(chat_id: str, trigger: str) -> dict | None:
+    """Async graph invocation for a single cron run (AD-5).
+
+    When DATABASE_URL is set, open a per-run AsyncPostgresSaver context
+    (short-lived process — AD-6): the connection opens here and closes when the
+    `async with` exits, so cron reads/writes the same persisted checkpoint as the
+    bot (same str thread_id). When unset, fall back to the module-level
+    MemorySaver graph — still async — preserving dev/CI behavior.
+    """
+    state = {"chat_id": chat_id, "cron_trigger": trigger}
+    # Tracing (no-op when disabled); proactive runs are tagged by trigger.
+    config = {"configurable": {"thread_id": chat_id}, **langfuse_config(chat_id, trigger)}
+    if settings.DATABASE_URL:
+        async with AsyncPostgresSaver.from_conn_string(settings.DATABASE_URL) as cp:
+            g = await build_graph_async(cp)  # awaits cp.setup() (idempotent)
+            return await g.ainvoke(state, config=config)
+    return await graph.ainvoke(state, config=config)
+
+
 def invoke_cron_for_user(chat_id: str, trigger: str) -> dict | None:
-    """Invoke the graph for a single user with a cron trigger."""
+    """Invoke the graph for a single user with a cron trigger.
+
+    chat_id is cast to str (AD-4) so it matches the bot's thread_id format.
+    """
+    chat_id = str(chat_id)
     try:
-        return graph.invoke(
-            {"chat_id": chat_id, "cron_trigger": trigger},
-            config={"configurable": {"thread_id": chat_id}},
-        )
+        return asyncio.run(_ainvoke_cron(chat_id, trigger))
     except Exception as exc:
         logger.error("cron %s failed for %s: %s", trigger, chat_id, exc)
         return None
@@ -90,7 +115,7 @@ def run_checkins(force: bool = False) -> list[dict]:
     """Daily check-ins. Skipped if sent < 20 hours ago."""
     now, results = datetime.now(timezone.utc), []
     for user in get_active_users():
-        chat_id = user["chat_id"]
+        chat_id = str(user["chat_id"])  # AD-4: same thread_id format as the bot
         if not force:
             last = _parse_dt(user.get("last_checkin_sent_at"))
             if last and (now - last).total_seconds() < 20 * 3600:
@@ -104,7 +129,7 @@ def run_weekly_summaries(force: bool = False) -> list[dict]:
     """Weekly summaries. Skipped if sent < 6 days ago."""
     now, results = datetime.now(timezone.utc), []
     for user in get_active_users():
-        chat_id = user["chat_id"]
+        chat_id = str(user["chat_id"])  # AD-4: same thread_id format as the bot
         if not force:
             last = _parse_dt(user.get("last_weekly_summary_sent_at"))
             if last and (now - last).total_seconds() < 6 * 24 * 3600:
@@ -120,7 +145,7 @@ def run_reengagements(silent_days: int = 3, force: bool = False) -> list[dict]:
     cutoff  = now - timedelta(days=silent_days)
     results = []
     for user in get_active_users():
-        chat_id = user["chat_id"]
+        chat_id = str(user["chat_id"])  # AD-4: same thread_id format as the bot
         if not force:
             if not user.get("last_user_message_at"):
                 continue  # never messaged, skip re-engagement
@@ -140,6 +165,7 @@ if __name__ == "__main__":
     trigger     = sys.argv[1] if len(sys.argv) > 1 else "checkin"
     silent_days = int(sys.argv[2]) if len(sys.argv) > 2 else 3
     logging.basicConfig(level=logging.INFO)
+    ensure_production_persistence()  # prod cron refuses to run against MemorySaver
     if trigger == "checkin":
         for r in run_checkins(): print(r)
     elif trigger == "weekly_summary":

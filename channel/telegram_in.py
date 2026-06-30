@@ -9,12 +9,15 @@ import time
 import traceback
 from collections import deque
 
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from psycopg_pool import AsyncConnectionPool
 from telegram import Update
 from telegram.ext import Application, MessageHandler, filters, ContextTypes
 
 import settings
-from graph import graph
+from graph import build_graph_async, ensure_production_persistence, graph
 from utils.logger import log_flow
+from utils.tracing import langfuse_config
 
 logger = logging.getLogger(__name__)
 
@@ -87,10 +90,16 @@ async def _handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         state["text"] = caption
         logger.debug("Photo received with_caption=%s", bool(caption))
 
-    config = {"configurable": {"thread_id": chat_id}}
+    # Merge LangFuse tracing (callbacks + trace metadata) when enabled; a strict
+    # no-op ({}) when off, leaving the config identical to pre-tracing behavior.
+    config = {"configurable": {"thread_id": chat_id}, **langfuse_config(chat_id, run_id)}
+    # Persistent graph (AsyncPostgresSaver) is wired onto the app at startup when
+    # DATABASE_URL is set; otherwise fall back to the module-level MemorySaver
+    # graph (dev). chat_id is already str() above, so thread_id stays consistent.
+    active_graph = context.application.bot_data.get("graph") or graph
     typing_task = asyncio.create_task(_typing_loop(context.bot, chat_id))
     try:
-        result = await graph.ainvoke(state, config=config)
+        result = await active_graph.ainvoke(state, config=config)
         reply = result.get("reply") or "I'm on it..."
         log_flow(run_id, "REPLY_SENT", f"{len(reply)} chars")
     except Exception as exc:
@@ -105,8 +114,51 @@ async def _handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     log_flow(run_id, "DONE", f"elapsed={elapsed:.2f}s")
 
 
+async def post_init(app: Application) -> None:
+    """Startup hook: build the durable graph once for the process lifetime.
+
+    When DATABASE_URL is set, open a single AsyncConnectionPool (autocommit —
+    required by Psycopg 3 for the LangGraph checkpointer) and compile the graph
+    with an AsyncPostgresSaver via build_graph_async. The pool and graph are held
+    on app.bot_data for the lifetime of the process — never per message (AD-6).
+    When DATABASE_URL is unset, leave bot_data["graph"] absent so _handle_message
+    falls back to the module-level MemorySaver graph (dev ergonomics).
+    """
+    ensure_production_persistence()  # raises SystemExit in prod if DATABASE_URL unset
+    if settings.DATABASE_URL:
+        pool = AsyncConnectionPool(
+            settings.DATABASE_URL,
+            kwargs={"autocommit": True},
+            open=False,  # opening in __init__ is deprecated in psycopg_pool
+        )
+        await pool.open()
+        checkpointer = AsyncPostgresSaver(pool)
+        app.bot_data["graph"] = await build_graph_async(checkpointer)
+        app.bot_data["pool"] = pool
+        logger.info("Bot graph: AsyncPostgresSaver (persistent)")
+    else:
+        logger.warning(
+            "DATABASE_URL unset — bot using module-level MemorySaver graph "
+            "(conversation state is NOT persistent across restarts)."
+        )
+
+
+async def post_shutdown(app: Application) -> None:
+    """Shutdown hook: close the connection pool so no connections leak."""
+    pool = app.bot_data.get("pool")
+    if pool is not None:
+        await pool.close()
+        logger.info("Closed AsyncConnectionPool")
+
+
 def build_app() -> Application:
-    app = Application.builder().token(settings.TELEGRAM_BOT_TOKEN).build()
+    app = (
+        Application.builder()
+        .token(settings.TELEGRAM_BOT_TOKEN)
+        .post_init(post_init)
+        .post_shutdown(post_shutdown)
+        .build()
+    )
     app.add_handler(MessageHandler(filters.ALL & ~filters.COMMAND, _handle_message))
     return app
 

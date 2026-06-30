@@ -11,9 +11,7 @@ Covers:
 - chat_id isolation in all workers
 """
 from datetime import datetime, timedelta, timezone
-from unittest.mock import MagicMock, call, patch
-
-import pytest
+from unittest.mock import AsyncMock, MagicMock, patch
 
 
 # ─── Triage routing ──────────────────────────────────────────────────────────
@@ -239,14 +237,16 @@ def test_get_active_users_excludes_unonboarded_stages():
 # ─── Scheduler: invoke_cron_for_user ─────────────────────────────────────────
 
 def test_invoke_cron_calls_graph_with_correct_state():
+    # DATABASE_URL unset (conftest default) → dev branch uses the module graph,
+    # invoked asynchronously via ainvoke (AD-5).
     mock_graph = MagicMock()
-    mock_graph.invoke.return_value = {"reply": "Hello!", "cron_trigger": None}
+    mock_graph.ainvoke = AsyncMock(return_value={"reply": "Hello!", "cron_trigger": None})
 
     with patch("cron.scheduler.graph", mock_graph):
         from cron.scheduler import invoke_cron_for_user
         result = invoke_cron_for_user("chat-abc", "checkin")
 
-    mock_graph.invoke.assert_called_once_with(
+    mock_graph.ainvoke.assert_awaited_once_with(
         {"chat_id": "chat-abc", "cron_trigger": "checkin"},
         config={"configurable": {"thread_id": "chat-abc"}},
     )
@@ -255,13 +255,87 @@ def test_invoke_cron_calls_graph_with_correct_state():
 
 def test_invoke_cron_returns_none_on_error():
     mock_graph = MagicMock()
-    mock_graph.invoke.side_effect = RuntimeError("DB down")
+    mock_graph.ainvoke = AsyncMock(side_effect=RuntimeError("DB down"))
 
     with patch("cron.scheduler.graph", mock_graph):
         from cron.scheduler import invoke_cron_for_user
         result = invoke_cron_for_user("chat-err", "checkin")
 
     assert result is None
+
+
+def test_invoke_cron_casts_int_chat_id_to_str():
+    """AD-4: an int chat_id from Supabase becomes the same str thread_id the bot uses."""
+    mock_graph = MagicMock()
+    mock_graph.ainvoke = AsyncMock(return_value={"reply": "hi", "cron_trigger": None})
+
+    with patch("cron.scheduler.graph", mock_graph):
+        from cron.scheduler import invoke_cron_for_user
+        invoke_cron_for_user(12345, "checkin")
+
+    args, kwargs = mock_graph.ainvoke.await_args
+    assert args[0]["chat_id"] == "12345"
+    thread_id = kwargs["config"]["configurable"]["thread_id"]
+    assert thread_id == "12345" and isinstance(thread_id, str)
+
+
+class _AsyncCM:
+    """Minimal async context manager standing in for from_conn_string(...)."""
+
+    def __init__(self, value):
+        self.value = value
+        self.entered = False
+        self.exited = False
+
+    async def __aenter__(self):
+        self.entered = True
+        return self.value
+
+    async def __aexit__(self, *exc):
+        self.exited = True
+        return False
+
+
+def test_invoke_cron_attaches_tracing_when_enabled():
+    """AC #2: cron merges langfuse_config(chat_id, trigger) into the invoke config."""
+    mock_graph = MagicMock()
+    mock_graph.ainvoke = AsyncMock(return_value={"reply": "yo", "cron_trigger": None})
+    trace_frag = {"callbacks": ["H"], "metadata": {"langfuse_session_id": "chat-t"}}
+    lf = MagicMock(return_value=trace_frag)
+
+    with patch("cron.scheduler.graph", mock_graph), \
+         patch("cron.scheduler.langfuse_config", lf):
+        from cron.scheduler import invoke_cron_for_user
+        invoke_cron_for_user("chat-t", "checkin")
+
+    lf.assert_called_once_with("chat-t", "checkin")  # tagged with the trigger
+    _args, kwargs = mock_graph.ainvoke.await_args
+    config = kwargs["config"]
+    assert config["configurable"]["thread_id"] == "chat-t"
+    assert config["callbacks"] == ["H"]
+    assert config["metadata"] == {"langfuse_session_id": "chat-t"}
+
+
+def test_invoke_cron_opens_per_run_postgres_context_when_db_set():
+    """AC #1/#4/#5: DB set → per-run from_conn_string context, async ainvoke, clean close."""
+    saver = object()
+    cm = _AsyncCM(saver)
+    from_conn_string = MagicMock(return_value=cm)
+    persistent_graph = MagicMock()
+    persistent_graph.ainvoke = AsyncMock(return_value={"reply": "yo", "cron_trigger": None})
+
+    with patch("cron.scheduler.settings.DATABASE_URL", "postgresql://localhost/db"), \
+         patch("cron.scheduler.AsyncPostgresSaver") as saver_cls, \
+         patch("cron.scheduler.build_graph_async", AsyncMock(return_value=persistent_graph)) as bga:
+        saver_cls.from_conn_string = from_conn_string
+        from cron.scheduler import invoke_cron_for_user
+        result = invoke_cron_for_user("chat-db", "checkin")
+
+    from_conn_string.assert_called_once_with("postgresql://localhost/db")
+    assert cm.entered and cm.exited            # connection opened and closed (AC #5)
+    bga.assert_awaited_once_with(saver)         # compiled with the per-run saver
+    persistent_graph.ainvoke.assert_awaited_once()
+    assert result["reply"] == "yo"
 
 
 # ─── Scheduler: run_checkins ─────────────────────────────────────────────────
@@ -273,7 +347,7 @@ def test_run_checkins_sends_telegram(mock_cron_user):
               "last_reengagement_sent_at": None, "last_weekly_summary_sent_at": None}]
 
     mock_graph = MagicMock()
-    mock_graph.invoke.return_value = {"reply": "Check in!", "cron_trigger": None}
+    mock_graph.ainvoke = AsyncMock(return_value={"reply": "Check in!", "cron_trigger": None})
 
     with patch("cron.scheduler.get_active_users", return_value=users), \
          patch("cron.scheduler.graph", mock_graph), \
@@ -344,7 +418,7 @@ def test_run_reengagements_sends_to_silent_user():
               "last_checkin_sent_at": None, "last_weekly_summary_sent_at": None}]
 
     mock_graph = MagicMock()
-    mock_graph.invoke.return_value = {"reply": "Miss you!", "cron_trigger": None}
+    mock_graph.ainvoke = AsyncMock(return_value={"reply": "Miss you!", "cron_trigger": None})
 
     with patch("cron.scheduler.get_active_users", return_value=users), \
          patch("cron.scheduler.graph", mock_graph), \

@@ -6,6 +6,7 @@ import os
 from langgraph.graph import END, START, StateGraph
 from langgraph.store.memory import InMemoryStore
 
+import settings
 from agents.nutrition_agent import nutrition_agent_node
 from agents.training_agent import training_agent_node
 from channel.telegram_out import reply_formatter_node
@@ -71,35 +72,17 @@ def echo_stub(state: State) -> dict:
     return {"reply": f"[echo] {state.get('text') or '(empty)'}"}
 
 
-def build_graph():
-    builder = StateGraph(State)
-    # TODO: Replace InMemoryStore with Supabase-backed store for production
-    store = InMemoryStore()
+def _wire_builder():
+    """Define the graph topology once.
 
-    # --- Checkpointer ---
-    # TODO: Replace with PostgresSaver (install langgraph-checkpoint-postgres)
-    # PostgresSaver is not currently installed. Using MemorySaver — state is
-    # not persistent across process restarts.
-    _db_url = os.getenv("DATABASE_URL", "")
-    if _db_url:
-        try:
-            from langgraph_checkpoint_postgres import PostgresSaver  # noqa: PLC0415
-            checkpointer = PostgresSaver.from_conn_string(_db_url)
-            checkpointer.setup()   # idempotent: creates tables if absent
-            logger.info("Checkpointer: PostgresSaver (persistent)")
-        except Exception as _e:
-            from langgraph.checkpoint.memory import MemorySaver  # noqa: PLC0415
-            checkpointer = MemorySaver()
-            logger.warning(
-                "PostgresSaver failed (%s) — falling back to MemorySaver (non-persistent)", _e
-            )
-    else:
-        from langgraph.checkpoint.memory import MemorySaver
-        checkpointer = MemorySaver()
-        logger.warning(
-            "Using MemorySaver — state is not persistent. "
-            "Install langgraph-checkpoint-postgres and set DATABASE_URL for production use."
-        )
+    Returns the configured (uncompiled) ``StateGraph`` builder and the
+    ``InMemoryStore``. Both ``build_graph`` (dev/test) and ``build_graph_async``
+    (production) compile from this single source of nodes/edges so the topology
+    is never defined twice. Store removal is deferred to Epic 3 (AD-7).
+    """
+    builder = StateGraph(State)
+    # TODO: Replace InMemoryStore with Supabase-backed store for production (Epic 3)
+    store = InMemoryStore()
 
     # --- Nodes ---
     builder.add_node("load_state",        load_state_node)
@@ -191,7 +174,56 @@ def build_graph():
     builder.add_edge("weekly_summary",   END)
     builder.add_edge("re_engagement",    END)
 
+    return builder, store
+
+
+def build_graph():
+    """Dev/test build path: compiles with a non-persistent ``MemorySaver``.
+
+    Production must use ``build_graph_async`` with an injected
+    ``AsyncPostgresSaver`` (wired in Stories 1.2/1.3). Kept for backward
+    compatibility — the test suite and current callers import this and the
+    module-level ``graph`` below.
+    """
+    from langgraph.checkpoint.memory import MemorySaver  # noqa: PLC0415
+
+    builder, store = _wire_builder()
+    checkpointer = MemorySaver()
+    logger.warning(
+        "Using MemorySaver — conversation state is NOT persistent across "
+        "restarts. Production must use build_graph_async with an "
+        "AsyncPostgresSaver (DATABASE_URL)."
+    )
     return builder.compile(checkpointer=checkpointer, store=store)
+
+
+async def build_graph_async(checkpointer):
+    """Production async build path (AD-5).
+
+    The caller owns the connection/pool and passes the (Async) checkpointer in.
+    Runs the checkpointer's idempotent ``setup()`` when it exposes one (safe to
+    call on every startup), then compiles the shared topology with it.
+    """
+    builder, store = _wire_builder()
+    setup = getattr(checkpointer, "setup", None)
+    if setup is not None:
+        await setup()  # idempotent table creation (e.g. AsyncPostgresSaver)
+    return builder.compile(checkpointer=checkpointer, store=store)
+
+
+def ensure_production_persistence():
+    """Refuse to start in production without a durable checkpointer (AD-6).
+
+    Callers (Stories 1.2/1.3) invoke this before wiring the real
+    ``AsyncPostgresSaver``. In any non-production environment it is a no-op so
+    local/dev/CI keep the ``MemorySaver`` ergonomics.
+    """
+    if settings.ENV == "production" and not settings.DATABASE_URL:
+        logger.error(
+            "ENV=production but DATABASE_URL is unset — refusing to start "
+            "without a persistent checkpointer (no silent MemorySaver fallback)."
+        )
+        raise SystemExit(1)
 
 
 graph = build_graph()

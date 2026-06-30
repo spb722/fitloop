@@ -1,0 +1,40 @@
+# FitAgent runtime dependencies.
+# Pinned to the versions verified against the test suite. Regenerate intent:
+# these are direct dependencies only (transitive deps are resolved by pip).
+
+# --- LangGraph / LangChain stack ---
+langgraph==1.0.0a3
+langgraph-checkpoint==2.1.2
+# Persistent checkpointer (Story 1.2). 2.0.x line depends on langgraph-checkpoint
+# 2.x, which is what langgraph 1.0.0a3 requires (>=2.1.0,<3.0.0). The 3.x line
+# pulls langgraph-checkpoint 4.x and is INCOMPATIBLE with this langgraph alpha.
+langgraph-checkpoint-postgres==2.0.25
+langchain==1.0.0a9
+langchain-core==0.3.76
+langchain-openai==0.2.14
+# Direct dependency: db/memory_store.py uses the OpenAI client for embeddings
+# (Ollama's OpenAI-compatible /v1). Pinned explicitly, not relied on transitively.
+openai==1.99.2
+
+# --- Postgres driver for the async checkpointer (Story 1.2) ---
+# binary: prebuilt libpq (no local build). pool: psycopg_pool.AsyncConnectionPool.
+psycopg[binary,pool]==3.2.9
+
+# --- Voice transcription (Story 2.1): Groq Whisper, reuses GROQ_API_KEY ---
+groq==0.31.0
+
+# --- Run observability (Story 2.2): LangFuse tracing. v3+ required for the
+# langfuse.langchain.CallbackHandler import path (v2 used langfuse.callback).
+# v3 chosen over v4 (OTel rewrite) to minimize conflict with the langchain/
+# langgraph 1.0-alpha stack. ---
+langfuse==3.15.0
+
+# --- Telegram, Supabase, HTTP, config ---
+python-telegram-bot==22.7
+supabase==2.30.1
+httpx==0.28.1
+python-dotenv==1.1.1
+pydantic==2.12.4
+
+# --- Test ---
+pytest==8.2.2

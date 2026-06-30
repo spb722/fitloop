@@ -16,6 +16,9 @@ async def test_handle_text_routes_to_graph():
     update = _make_text_update(123, "hi")
     context = MagicMock()
     context.bot.send_message = AsyncMock()
+    # No persistent graph wired (dev) → _handle_message falls back to the
+    # module-level graph. bot_data is a real dict in production.
+    context.application.bot_data = {}
 
     with patch("channel.telegram_in.graph") as mock_graph:
         mock_graph.ainvoke = AsyncMock(return_value={"reply": "[echo] hi"})
