@@ -77,6 +77,16 @@ def retrieve_relevant_memories(sb, chat_id: str, query: str, top_k: int = 5) -> 
     ]
 
 
+def list_memories(sb, chat_id: str) -> list[dict]:
+    """All of a user's memories as [{mem_type, value}] (chat_id-scoped, not embedded).
+
+    Used by memory_writer to give the LLM existing values for merge context — a
+    plain select, off the hot path (memory_writer runs post-reply, AD-9).
+    """
+    res = sb.table("user_memories").select("mem_type, value").eq("chat_id", chat_id).execute()
+    return [{"mem_type": r["mem_type"], "value": r["value"]} for r in (res.data or [])]
+
+
 def delete_user_memories(sb, chat_id: str) -> None:
     """Delete all of a user's memories (NFR-7 user-data deletion), chat_id-scoped."""
     sb.table("user_memories").delete().eq("chat_id", chat_id).execute()

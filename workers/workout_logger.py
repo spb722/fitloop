@@ -81,7 +81,12 @@ def workout_logger_node(state: State) -> dict:
         question = decision.clarify_question or 'Could you describe your workout? E.g. "30 min run" or "chest day, 3 sets bench press".'
         logger.info("Workout clarify action: %s", "custom" if decision.clarify_question else "default")
         log_flow(run_id, "WORKOUT_LOG", "action=clarify  waiting for user confirmation")
-        return {"reply": question, "stage": "awaiting_workout_confirm"}
+        return {
+            "reply": question,
+            "stage": "awaiting_workout_confirm",
+            "pending": {"worker": "workout_logger",
+                        "created_at": datetime.now(timezone.utc).isoformat()},
+        }
 
     value = {
         "exercises": [ex.model_dump() for ex in decision.exercises],

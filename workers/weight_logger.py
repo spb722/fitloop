@@ -51,7 +51,12 @@ def weight_logger_node(state: State) -> dict:
         question = decision.clarify_question or 'Could you clarify your weight? E.g. "72 kg" or "158 lbs".'
         logger.info("Weight clarify action: %s", "custom" if decision.clarify_question else "default")
         log_flow(run_id, "WEIGHT_LOG", "action=clarify  waiting for user confirmation")
-        return {"reply": question, "stage": "awaiting_weight_confirm"}
+        return {
+            "reply": question,
+            "stage": "awaiting_weight_confirm",
+            "pending": {"worker": "weight_logger",
+                        "created_at": datetime.now(timezone.utc).isoformat()},
+        }
 
     raw_value = decision.weight_kg or 0.0
     unit = decision.unit

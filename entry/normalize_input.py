@@ -36,7 +36,11 @@ def _transcribe_voice(audio_b64: str) -> str:
 
 def normalize_input_node(state: State) -> dict:
     text = state.get("text") or ""
-    out: dict = {"text": text}
+    # Intent is per-turn: clear any stale value the checkpointer persisted from a
+    # previous turn so classifier-bypassing turns (parked confirms, image-only,
+    # cron) don't inherit an old intent (would misroute memory consolidation).
+    # The classifier sets it fresh later when it runs.
+    out: dict = {"text": text, "intent": None}
     if state.get("audio_b64") is not None:
         # Handle the audio field whenever it's present — even an empty/corrupt
         # payload must be routed through the helper (which fails safely) and the

@@ -31,6 +31,10 @@ ENABLE_TRACING: bool = bool(LANGFUSE_PUBLIC_KEY)
 
 MAX_CONTEXT_MESSAGES: int = int(os.getenv("MAX_CONTEXT_MESSAGES", "10"))
 
+# Parked-flow timeout (Story 3.4): a parked flow (stage=awaiting_*) whose
+# pending.created_at is older than this many hours is auto-cleared by triage.
+PENDING_TIMEOUT_HOURS: int = int(os.getenv("PENDING_TIMEOUT_HOURS", "24"))
+
 # Embedding provider for semantic memory (Story 3.1). Pinned: Ollama
 # nomic-embed-text (768-dim), keyless/zero-cost via its OpenAI-compatible /v1.
 # AD-8: EMBED_DIM is FROZEN once the user_memories migration is applied — changing

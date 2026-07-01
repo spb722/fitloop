@@ -2,7 +2,7 @@
 title: 'Story 3.2 — Build Semantic Memory Store Module'
 type: 'feature'
 created: '2026-06-29'
-status: 'review'
+status: 'done'
 baseline_commit: '99035521db549652836c97b19ef5b9309a17bbfb'
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/spec-3-1-pin-embedding-provider-and-user-memories-table.md'
@@ -214,4 +214,4 @@ claude-opus-4-8[1m]
 
 ## Status
 
-review
+done

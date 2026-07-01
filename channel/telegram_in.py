@@ -10,6 +10,7 @@ import traceback
 from collections import deque
 
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from langgraph.errors import GraphRecursionError
 from psycopg_pool import AsyncConnectionPool
 from telegram import Update
 from telegram.ext import Application, MessageHandler, filters, ContextTypes
@@ -92,7 +93,11 @@ async def _handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 
     # Merge LangFuse tracing (callbacks + trace metadata) when enabled; a strict
     # no-op ({}) when off, leaving the config identical to pre-tracing behavior.
-    config = {"configurable": {"thread_id": chat_id}, **langfuse_config(chat_id, run_id)}
+    config = {
+        "configurable": {"thread_id": chat_id},
+        "recursion_limit": 25,  # loop guardrail (FR-5.1)
+        **langfuse_config(chat_id, run_id),
+    }
     # Persistent graph (AsyncPostgresSaver) is wired onto the app at startup when
     # DATABASE_URL is set; otherwise fall back to the module-level MemorySaver
     # graph (dev). chat_id is already str() above, so thread_id stays consistent.
@@ -102,6 +107,10 @@ async def _handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         result = await active_graph.ainvoke(state, config=config)
         reply = result.get("reply") or "I'm on it..."
         log_flow(run_id, "REPLY_SENT", f"{len(reply)} chars")
+    except GraphRecursionError as exc:
+        logger.warning("recursion_limit hit for chat_id=%s: %s", chat_id, exc)
+        log_flow(run_id, "RECURSION_LIMIT", str(exc))
+        reply = "That got a bit tangled on my end — could you rephrase and try again?"
     except Exception as exc:
         logger.error("Graph error for chat_id=%s: %s", chat_id, traceback.format_exc())
         log_flow(run_id, "ERROR", f"{type(exc).__name__}: {exc}")

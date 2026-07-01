@@ -35,6 +35,16 @@ def test_normalize_input_passes_text_unchanged():
     assert result["text"] == "hello world"
 
 
+def test_normalize_input_resets_stale_intent():
+    """Intent is per-turn: a stale classifier intent from a prior turn (persisted
+    by the checkpointer) must be cleared so a classifier-bypassing turn (e.g. a
+    parked weight confirmation) does not spuriously route to memory_writer."""
+    from entry.normalize_input import normalize_input_node
+
+    result = normalize_input_node({"chat_id": "x", "text": "73 kg", "intent": "coaching"})
+    assert result["intent"] is None
+
+
 # ─── Voice transcription (Story 2.1) ──────────────────────────────────────────
 
 def _make_groq_mock(text):

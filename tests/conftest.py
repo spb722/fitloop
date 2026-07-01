@@ -38,6 +38,22 @@ def _stub_agents():
         yield
 
 
+# ── Hermetic default: safe pgvector client for coach/memory_writer ────────────
+# coach_node/memory_writer_node hold a module-level `_sb = get_client()`. Any
+# graph-level test that reaches those nodes would otherwise hit a real client.
+# Patch both with a mock whose select/rpc/upsert/delete chains return empty data,
+# so retrieve/list return [] unless a test overrides these functions explicitly.
+@pytest.fixture(autouse=True)
+def _stub_memory_sb():
+    m = MagicMock()
+    m.table.return_value.select.return_value.eq.return_value.execute.return_value = MagicMock(data=[])
+    m.table.return_value.delete.return_value.eq.return_value.execute.return_value = MagicMock(data=[])
+    m.table.return_value.upsert.return_value.execute.return_value = MagicMock(data=[])
+    m.rpc.return_value.execute.return_value = MagicMock(data=[])
+    with patch("workers.coach._sb", m), patch("workers.memory_writer._sb", m):
+        yield
+
+
 # ── Time helpers ──────────────────────────────────────────────────────────────
 
 def _future_ts(days: int = 7) -> str:

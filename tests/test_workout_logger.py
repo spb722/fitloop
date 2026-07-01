@@ -60,6 +60,7 @@ def test_workout_clarify_parks_flow():
     result, mock_sb = _run({"chat_id": "u1", "text": "did chest"}, decision)
     assert result["stage"] == "awaiting_workout_confirm"
     assert result["reply"] == "New session or editing today's workout?"
+    assert result["pending"]["created_at"]  # parked payload timestamped (FR-5.2)
     mock_sb.table.return_value.insert.assert_not_called()
 
 

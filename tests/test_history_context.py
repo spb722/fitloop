@@ -53,9 +53,6 @@ def test_coach_sees_prior_workout_turn():
     'advantage of this workout?' is resolvable instead of asking the user."""
     from workers.coach import coach_node
 
-    store = MagicMock()
-    store.search.return_value = []  # no long-term memories
-
     state = {
         "chat_id": "u1",
         "text": "Can you tell me the advantage of this workout?",
@@ -71,7 +68,7 @@ def test_coach_sees_prior_workout_turn():
     fake_llm.invoke.return_value = AIMessage(content="This push session emphasises chest and triceps hypertrophy...")
 
     with patch("workers.coach._llm", fake_llm):
-        result = coach_node(state, store=store)
+        result = coach_node(state)
 
     # The LLM call must include the prior assistant turn (the shown workout).
     sent_messages = fake_llm.invoke.call_args[0][0]

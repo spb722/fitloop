@@ -1,11 +1,31 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timezone
 
+import settings
 from schemas import State
 from utils.logger import log_flow
 
 logger = logging.getLogger(__name__)
+
+
+def _pending_expired(state: State) -> bool:
+    """True only when the parked flow's pending.created_at is older than
+    settings.PENDING_TIMEOUT_HOURS. Missing/unparseable timestamp → False
+    (fail-safe: resume the flow rather than clear it)."""
+    pending = state.get("pending")
+    created = pending.get("created_at") if isinstance(pending, dict) else None
+    if not created:
+        return False
+    try:
+        dt = datetime.fromisoformat(created)
+    except (ValueError, TypeError):
+        return False
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    age_hours = (datetime.now(timezone.utc) - dt).total_seconds() / 3600
+    return age_hours > settings.PENDING_TIMEOUT_HOURS
 
 _RED_FLAG_PHRASES = frozenset([
     'chest pain', 'heart attack', 'cardiac',
@@ -54,6 +74,8 @@ def _compute_route(state: State) -> tuple[str, str]:
         if _has_red_flag(state.get("text", "")):
             logger.info("Red-flag override: interrupting parked flow, routing to red_flag")
             return "red_flag", "RED FLAG in parked flow"
+        if _pending_expired(state):
+            return "clear_pending", "pending expired (>PENDING_TIMEOUT_HOURS)"
         if stage in _PARKED:
             return _PARKED[stage], f"parked stage={stage}"
         pending = state.get("pending")

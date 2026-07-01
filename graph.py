@@ -4,7 +4,6 @@ import logging
 import os
 
 from langgraph.graph import END, START, StateGraph
-from langgraph.store.memory import InMemoryStore
 
 import settings
 from agents.nutrition_agent import nutrition_agent_node
@@ -59,8 +58,17 @@ _PREF_SIGNALS = frozenset([
 ])
 
 
+# Coaching-class intents whose turns are always worth consolidating to memory,
+# even without a preference keyword (FR-6.2). All three route to `coach`.
+_MEMORY_INTENTS = frozenset({"coaching", "progress", "checkin_reply"})
+
+
 def _should_run_memory_writer(state: State) -> str:
-    """Route to memory_writer only when message signals a durable preference."""
+    """Route to memory_writer when the turn is worth consolidating: a
+    coaching-class intent (coaching/progress/checkin_reply) OR a durable
+    preference keyword. One-off logs with neither go straight to END."""
+    if state.get("intent") in _MEMORY_INTENTS:
+        return "memory_writer"
     txt = (state.get("text") or "").lower()
     if any(sig in txt for sig in _PREF_SIGNALS):
         logger.debug("Preference signal detected — routing to memory_writer")
@@ -72,21 +80,32 @@ def echo_stub(state: State) -> dict:
     return {"reply": f"[echo] {state.get('text') or '(empty)'}"}
 
 
+def clear_pending_node(state: State) -> dict:
+    """Auto-clear a timed-out parked flow (FR-5.2). Resets stage, drops the
+    pending payload, and delivers a system message (the one reply allowed from a
+    non-worker node, AD-2)."""
+    return {
+        "stage": "active",
+        "pending": None,
+        "reply": "I've cleared your earlier draft — feel free to start again.",
+    }
+
+
 def _wire_builder():
     """Define the graph topology once.
 
-    Returns the configured (uncompiled) ``StateGraph`` builder and the
-    ``InMemoryStore``. Both ``build_graph`` (dev/test) and ``build_graph_async``
-    (production) compile from this single source of nodes/edges so the topology
-    is never defined twice. Store removal is deferred to Epic 3 (AD-7).
+    Returns the configured (uncompiled) ``StateGraph`` builder. Both
+    ``build_graph`` (dev/test) and ``build_graph_async`` (production) compile
+    from this single source of nodes/edges so the topology is never defined
+    twice. No BaseStore is wired: coach/memory_writer use the Supabase pgvector
+    store directly via ``db/memory_store.py`` (AD-7, Story 3.3).
     """
     builder = StateGraph(State)
-    # TODO: Replace InMemoryStore with Supabase-backed store for production (Epic 3)
-    store = InMemoryStore()
 
     # --- Nodes ---
     builder.add_node("load_state",        load_state_node)
     builder.add_node("trim_context",      trim_context_node)
+    builder.add_node("clear_pending",     clear_pending_node)
     builder.add_node("normalize_input",   normalize_input_node)
     builder.add_node("triage",            triage_node)
     builder.add_node("echo_stub",         echo_stub)
@@ -121,6 +140,7 @@ def _wire_builder():
         route_after_triage,
         {
             "echo_stub":        "echo_stub",
+            "clear_pending":    "clear_pending",
             "classifier":       "classifier",
             "nutrition_agent":  "nutrition_agent",
             "meal_logger":      "meal_logger",
@@ -166,6 +186,7 @@ def _wire_builder():
     builder.add_conditional_edges("coach", _should_run_memory_writer)
     builder.add_edge("memory_writer",    END)
 
+    builder.add_edge("clear_pending",    END)
     builder.add_edge("red_flag",         END)
     builder.add_edge("out_of_scope",     END)
     builder.add_edge("onboarding",       END)
@@ -174,7 +195,7 @@ def _wire_builder():
     builder.add_edge("weekly_summary",   END)
     builder.add_edge("re_engagement",    END)
 
-    return builder, store
+    return builder
 
 
 def build_graph():
@@ -187,14 +208,14 @@ def build_graph():
     """
     from langgraph.checkpoint.memory import MemorySaver  # noqa: PLC0415
 
-    builder, store = _wire_builder()
+    builder = _wire_builder()
     checkpointer = MemorySaver()
     logger.warning(
         "Using MemorySaver — conversation state is NOT persistent across "
         "restarts. Production must use build_graph_async with an "
         "AsyncPostgresSaver (DATABASE_URL)."
     )
-    return builder.compile(checkpointer=checkpointer, store=store)
+    return builder.compile(checkpointer=checkpointer)
 
 
 async def build_graph_async(checkpointer):
@@ -204,11 +225,11 @@ async def build_graph_async(checkpointer):
     Runs the checkpointer's idempotent ``setup()`` when it exposes one (safe to
     call on every startup), then compiles the shared topology with it.
     """
-    builder, store = _wire_builder()
+    builder = _wire_builder()
     setup = getattr(checkpointer, "setup", None)
     if setup is not None:
         await setup()  # idempotent table creation (e.g. AsyncPostgresSaver)
-    return builder.compile(checkpointer=checkpointer, store=store)
+    return builder.compile(checkpointer=checkpointer)
 
 
 def ensure_production_persistence():

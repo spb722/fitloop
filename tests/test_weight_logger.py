@@ -47,6 +47,7 @@ def test_weight_clarify_parks_flow():
     result, mock_sb = _run({"chat_id": "u1", "text": "lost some weight"}, decision)
     assert result["stage"] == "awaiting_weight_confirm"
     assert result["reply"] == "Morning or evening weight?"
+    assert result["pending"]["created_at"]  # parked payload timestamped (FR-5.2)
     mock_sb.table.return_value.insert.assert_not_called()
 
 

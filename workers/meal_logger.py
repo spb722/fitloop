@@ -133,7 +133,12 @@ def meal_logger_node(state: State) -> dict:
     if decision.action == "clarify":
         log_flow(run_id, "MEAL_LOG", "action=clarify  waiting for user confirmation")
         # Park the conversation; the triage gate routes the next reply back here.
-        return {"reply": decision.clarify_question, "stage": "awaiting_meal_confirm"}
+        return {
+            "reply": decision.clarify_question,
+            "stage": "awaiting_meal_confirm",
+            "pending": {"worker": "nutrition_agent",
+                        "created_at": datetime.now(timezone.utc).isoformat()},
+        }
 
     totals = _sum(decision.foods)
     value = _meal_value(decision, totals)

@@ -12,9 +12,10 @@ from pathlib import Path
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
-from langgraph.store.base import BaseStore
 
 import settings
+from db.client import get_client
+from db.memory_store import retrieve_relevant_memories
 from schemas import State
 from utils.history import recent_lc_history
 from utils.logger import log_flow
@@ -27,12 +28,7 @@ _GUARDRAILS = (_PROMPTS_DIR / "guardrails.md").read_text()
 _COACH      = (_PROMPTS_DIR / "coach.md").read_text()
 
 _llm = ChatOpenAI(model=settings.MODEL_STRONG, base_url=settings.GROQ_BASE_URL, api_key=settings.GROQ_API_KEY)
-
-
-def _load_memories(store: BaseStore, chat_id: str) -> list[dict]:
-    """Load learned preferences from the store for this user."""
-    items = store.search((chat_id, "memories"))
-    return [item.value for item in items if item.value]
+_sb  = get_client()
 
 
 def _build_system(profile: dict | None, memories: list[dict] | None = None) -> str:
@@ -62,7 +58,7 @@ def _build_system(profile: dict | None, memories: list[dict] | None = None) -> s
     memory_block = ""
     if memories:
         lines = [
-            f"- {m.get('type', '?')}: {m.get('value', '')}"
+            f"- {m.get('mem_type', '?')}: {m.get('value', '')}"
             for m in memories
             if m.get("value")
         ]
@@ -72,10 +68,18 @@ def _build_system(profile: dict | None, memories: list[dict] | None = None) -> s
     return f"{_SOUL}\n\n{_GUARDRAILS}\n\n{_COACH}{profile_block}{memory_block}"
 
 
-def coach_node(state: State, *, store: BaseStore) -> dict:
+def coach_node(state: State) -> dict:
     question  = state.get("text") or ""
     profile   = state.get("profile")
-    memories  = _load_memories(store, state["chat_id"])
+
+    # Retrieve only the top-k semantically relevant preferences (NFR-3 hot-path
+    # bound). Never let a retrieval failure break the reply (store/Ollama outage).
+    memories: list[dict] = []
+    if question:
+        try:
+            memories = retrieve_relevant_memories(_sb, state["chat_id"], question, top_k=5)
+        except Exception as exc:  # noqa: BLE001 — hot path must stay resilient
+            logger.warning("memory retrieval failed: %s", exc)
 
     # Recent conversation so follow-ups ("advantage of THIS workout?") resolve.
     # exclude_last drops the current user turn (normalize_input already appended

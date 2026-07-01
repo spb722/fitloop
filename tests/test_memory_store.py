@@ -123,6 +123,26 @@ def test_delete_user_memories_is_chat_id_scoped():
     eq.return_value.execute.assert_called_once()
 
 
+# ── list_memories(): merge-context read for memory_writer (Story 3.3) ──────────
+
+def test_list_memories_scoped_and_mapped():
+    import db.memory_store as ms
+    sb = MagicMock()
+    sb.table.return_value.select.return_value.eq.return_value.execute.return_value = MagicMock(
+        data=[{"mem_type": "training_pref", "value": "hates running"}]
+    )
+    out = ms.list_memories(sb, "u1")
+    sb.table.return_value.select.return_value.eq.assert_called_once_with("chat_id", "u1")
+    assert out == [{"mem_type": "training_pref", "value": "hates running"}]
+
+
+def test_list_memories_empty():
+    import db.memory_store as ms
+    sb = MagicMock()
+    sb.table.return_value.select.return_value.eq.return_value.execute.return_value = MagicMock(data=None)
+    assert ms.list_memories(sb, "u1") == []
+
+
 # ── match_user_memories RPC SQL (AC #4) ───────────────────────────────────────
 
 def test_rpc_sql_defines_mandatory_p_chat_id_filter():

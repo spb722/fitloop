@@ -15,6 +15,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from langgraph.errors import GraphRecursionError
 
 import settings
 from channel.telegram_out import send_reply
@@ -78,7 +79,11 @@ async def _ainvoke_cron(chat_id: str, trigger: str) -> dict | None:
     """
     state = {"chat_id": chat_id, "cron_trigger": trigger}
     # Tracing (no-op when disabled); proactive runs are tagged by trigger.
-    config = {"configurable": {"thread_id": chat_id}, **langfuse_config(chat_id, trigger)}
+    config = {
+        "configurable": {"thread_id": chat_id},
+        "recursion_limit": 25,  # loop guardrail (FR-5.1)
+        **langfuse_config(chat_id, trigger),
+    }
     if settings.DATABASE_URL:
         async with AsyncPostgresSaver.from_conn_string(settings.DATABASE_URL) as cp:
             g = await build_graph_async(cp)  # awaits cp.setup() (idempotent)
@@ -94,6 +99,9 @@ def invoke_cron_for_user(chat_id: str, trigger: str) -> dict | None:
     chat_id = str(chat_id)
     try:
         return asyncio.run(_ainvoke_cron(chat_id, trigger))
+    except GraphRecursionError as exc:
+        logger.warning("cron %s hit recursion_limit for %s: %s", trigger, chat_id, exc)
+        return None
     except Exception as exc:
         logger.error("cron %s failed for %s: %s", trigger, chat_id, exc)
         return None

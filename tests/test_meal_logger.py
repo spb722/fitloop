@@ -159,6 +159,7 @@ def test_clarify_parks_flow():
 
     assert result["stage"] == "awaiting_meal_confirm"
     assert result["reply"] == "New meal or correction?"
+    assert result["pending"]["created_at"]  # parked payload timestamped (FR-5.2)
     mock_sb.table("progress_logs").insert.assert_not_called()
 
 

@@ -248,7 +248,7 @@ def test_invoke_cron_calls_graph_with_correct_state():
 
     mock_graph.ainvoke.assert_awaited_once_with(
         {"chat_id": "chat-abc", "cron_trigger": "checkin"},
-        config={"configurable": {"thread_id": "chat-abc"}},
+        config={"configurable": {"thread_id": "chat-abc"}, "recursion_limit": 25},
     )
     assert result["reply"] == "Hello!"
 

@@ -165,5 +165,5 @@ def test_handle_message_config_unchanged_when_tracing_off():
         asyncio.run(tin._handle_message(update, ctx))
 
     _args, kwargs = app_graph.ainvoke.call_args
-    # byte-for-byte identical to pre-tracing config (AC #4)
-    assert kwargs["config"] == {"configurable": {"thread_id": "777"}}
+    # tracing off → no callbacks/metadata; recursion_limit guardrail still set
+    assert kwargs["config"] == {"configurable": {"thread_id": "777"}, "recursion_limit": 25}
