@@ -15,6 +15,7 @@ from langchain_openai import ChatOpenAI
 
 import settings
 from db.client import get_client
+from db.episodic_store import retrieve_relevant_episodes
 from db.memory_store import retrieve_relevant_memories
 from schemas import State
 from utils.history import recent_lc_history
@@ -31,7 +32,8 @@ _llm = ChatOpenAI(model=settings.MODEL_STRONG, base_url=settings.GROQ_BASE_URL, 
 _sb  = get_client()
 
 
-def _build_system(profile: dict | None, memories: list[dict] | None = None) -> str:
+def _build_system(profile: dict | None, memories: list[dict] | None = None,
+                  episodes: list[dict] | None = None) -> str:
     profile_block = ""
     if profile:
         name     = profile.get("name", "the user")
@@ -65,7 +67,13 @@ def _build_system(profile: dict | None, memories: list[dict] | None = None) -> s
         if lines:
             memory_block = "\n\n## Learned preferences\n" + "\n".join(lines)
 
-    return f"{_SOUL}\n\n{_GUARDRAILS}\n\n{_COACH}{profile_block}{memory_block}"
+    episode_block = ""
+    if episodes:
+        lines = [f"- {e.get('summary', '')}" for e in episodes if e.get("summary")]
+        if lines:
+            episode_block = "\n\n## Relevant past events\n" + "\n".join(lines)
+
+    return f"{_SOUL}\n\n{_GUARDRAILS}\n\n{_COACH}{profile_block}{memory_block}{episode_block}"
 
 
 def coach_node(state: State) -> dict:
@@ -75,11 +83,16 @@ def coach_node(state: State) -> dict:
     # Retrieve only the top-k semantically relevant preferences (NFR-3 hot-path
     # bound). Never let a retrieval failure break the reply (store/Ollama outage).
     memories: list[dict] = []
+    episodes: list[dict] = []
     if question:
         try:
             memories = retrieve_relevant_memories(_sb, state["chat_id"], question, top_k=5)
         except Exception as exc:  # noqa: BLE001 — hot path must stay resilient
             logger.warning("memory retrieval failed: %s", exc)
+        try:
+            episodes = retrieve_relevant_episodes(_sb, state["chat_id"], question, top_k=3)
+        except Exception as exc:  # noqa: BLE001 — hot path must stay resilient
+            logger.warning("episode retrieval failed: %s", exc)
 
     # Recent conversation so follow-ups ("advantage of THIS workout?") resolve.
     # exclude_last drops the current user turn (normalize_input already appended
@@ -88,13 +101,13 @@ def coach_node(state: State) -> dict:
 
     response = _llm.invoke(
         [
-            SystemMessage(content=_build_system(profile, memories)),
+            SystemMessage(content=_build_system(profile, memories, episodes)),
             *history,
             HumanMessage(content=question),
         ]
     )
 
-    log_flow(state.get("run_id", "??????"), "COACH", f"coaching reply {len(response.content)} chars  memories={len(memories)} history={len(history)}")
+    log_flow(state.get("run_id", "??????"), "COACH", f"coaching reply {len(response.content)} chars  memories={len(memories)} episodes={len(episodes)} history={len(history)}")
     return {
         "reply": response.content,
         "stage": state.get("stage", "active"),

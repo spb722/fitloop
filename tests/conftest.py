@@ -50,7 +50,10 @@ def _stub_memory_sb():
     m.table.return_value.delete.return_value.eq.return_value.execute.return_value = MagicMock(data=[])
     m.table.return_value.upsert.return_value.execute.return_value = MagicMock(data=[])
     m.rpc.return_value.execute.return_value = MagicMock(data=[])
-    with patch("workers.coach._sb", m), patch("workers.memory_writer._sb", m):
+    # Default-stub episode retrieval so coach/graph tests don't call the real
+    # (embedding) function; tests that assert on episodes override this.
+    with patch("workers.coach._sb", m), patch("workers.memory_writer._sb", m), \
+         patch("workers.coach.retrieve_relevant_episodes", return_value=[]):
         yield
 
 

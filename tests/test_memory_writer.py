@@ -133,6 +133,76 @@ def test_multiple_types_stored_in_one_turn():
     assert "nutrition_pref" in saved and "constraint" in saved
 
 
+# ── episode saving on coaching turns (Story 4.2) ──────────────────────────────
+
+def _run_ep(state: dict):
+    """Run memory_writer with LLM/memory/episode mocked. Returns (result, save_episode_mock)."""
+    with patch("workers.memory_writer._llm") as mock_llm, \
+         patch("workers.memory_writer.save_memory"), \
+         patch("workers.memory_writer.list_memories", return_value=[]), \
+         patch("workers.memory_writer.save_episode") as save_ep:
+        mock_llm.invoke.return_value = _empty_decision()
+        from workers.memory_writer import memory_writer_node
+        result = memory_writer_node(state)
+    return result, save_ep
+
+
+def test_saves_episode_on_coaching_intent():
+    _, save_ep = _run_ep({
+        "chat_id": "u1", "intent": "coaching",
+        "text": "how do I recover after leg day?",
+        "reply": "Prioritize sleep, protein, and an easy walk.",
+    })
+    save_ep.assert_called_once()
+    args = save_ep.call_args.args
+    assert args[1] == "u1"                       # chat_id scoped
+    summary, key_topics = args[2], args[3]
+    assert "recover after leg day" in summary and "Prioritize sleep" in summary
+    assert len(summary) <= 300                   # heuristic bound (AC #2)
+    assert key_topics == []                      # MVP: no topic extraction
+
+
+def test_saves_episode_on_progress_and_checkin_intents():
+    for intent in ("progress", "checkin_reply"):
+        _, save_ep = _run_ep({"chat_id": "u1", "intent": intent, "text": "down 1kg", "reply": "nice work"})
+        save_ep.assert_called_once()
+
+
+def test_no_episode_on_non_coaching_intent():
+    _, save_ep = _run_ep({"chat_id": "u1", "intent": "log_meal", "text": "ate dal", "reply": "logged"})
+    save_ep.assert_not_called()
+
+
+def test_no_episode_when_intent_absent():
+    _, save_ep = _run_ep({"chat_id": "u1", "text": "I prefer cycling", "reply": "noted"})
+    save_ep.assert_not_called()
+
+
+def test_episode_summary_truncated_to_300_chars():
+    long = "x" * 500
+    _, save_ep = _run_ep({"chat_id": "u1", "intent": "coaching", "text": long, "reply": long})
+    assert len(save_ep.call_args.args[2]) <= 300
+
+
+def test_episode_save_failure_is_swallowed(caplog):
+    import logging
+    with patch("workers.memory_writer._llm") as mock_llm, \
+         patch("workers.memory_writer.save_memory"), \
+         patch("workers.memory_writer.list_memories", return_value=[]), \
+         patch("workers.memory_writer.save_episode", side_effect=RuntimeError("embed down")), \
+         caplog.at_level(logging.WARNING, logger="workers.memory_writer"):
+        mock_llm.invoke.return_value = _empty_decision()
+        from workers.memory_writer import memory_writer_node
+        result = memory_writer_node({"chat_id": "u1", "intent": "coaching", "text": "hi", "reply": "hey"})
+    assert result == {}                          # reply unaffected (AC #6)
+    assert any("episode" in r.getMessage().lower() for r in caplog.records)
+
+
+def test_coaching_turn_still_returns_empty_dict():
+    result, _ = _run_ep({"chat_id": "u1", "intent": "coaching", "text": "q", "reply": "a"})
+    assert result == {}
+
+
 # ── graph-level (AD-7: no store) ──────────────────────────────────────────────
 
 def test_graph_compiles_without_store(mock_active_user):

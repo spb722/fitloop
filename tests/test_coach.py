@@ -93,3 +93,57 @@ def test_coach_survives_retrieval_error():
         result = coach_node({"chat_id": "u1", "text": "question", "profile": None})
 
     assert result["reply"] == "Still answered."
+
+
+# ── episode recall (Story 4.3) ────────────────────────────────────────────────
+
+def test_coach_injects_retrieved_episodes():
+    """Coach retrieves relevant episodes (top_k=3, chat_id-scoped) and injects them."""
+    mock_response = MagicMock()
+    mock_response.content = "Given your shoulder, let's go easy."
+
+    episodes = [{"summary": "User mentioned a shoulder injury last month",
+                 "key_topics": ["shoulder"], "similarity": 0.9}]
+    with patch("workers.coach._llm") as mock_llm, \
+         patch("workers.coach.retrieve_relevant_memories", return_value=[]), \
+         patch("workers.coach.retrieve_relevant_episodes", return_value=episodes) as mock_ep:
+        mock_llm.invoke.return_value = mock_response
+        from workers.coach import coach_node
+        coach_node({"chat_id": "u1", "text": "should I do overhead press?", "profile": None})
+
+    # scoped + top_k bounded (AC #3, #5)
+    args, kwargs = mock_ep.call_args
+    assert args[1] == "u1"
+    assert kwargs.get("top_k", args[3] if len(args) > 3 else None) == 3
+
+    # episode summary reached the system prompt (AC #1, #2)
+    system_msg = mock_llm.invoke.call_args[0][0][0].content
+    assert "shoulder injury last month" in system_msg
+
+
+def test_coach_works_with_no_episodes():
+    mock_response = MagicMock()
+    mock_response.content = "Fresh advice."
+
+    with patch("workers.coach._llm") as mock_llm, \
+         patch("workers.coach.retrieve_relevant_memories", return_value=[]), \
+         patch("workers.coach.retrieve_relevant_episodes", return_value=[]):
+        mock_llm.invoke.return_value = mock_response
+        from workers.coach import coach_node
+        result = coach_node({"chat_id": "u-new", "text": "hi", "profile": None})
+
+    assert result["reply"] == "Fresh advice."
+
+
+def test_coach_survives_episode_retrieval_error():
+    mock_response = MagicMock()
+    mock_response.content = "Still answered."
+
+    with patch("workers.coach._llm") as mock_llm, \
+         patch("workers.coach.retrieve_relevant_memories", return_value=[]), \
+         patch("workers.coach.retrieve_relevant_episodes", side_effect=RuntimeError("ollama down")):
+        mock_llm.invoke.return_value = mock_response
+        from workers.coach import coach_node
+        result = coach_node({"chat_id": "u1", "text": "question", "profile": None})
+
+    assert result["reply"] == "Still answered."
