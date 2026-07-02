@@ -1,0 +1,727 @@
+{
+  "version": 1,
+  "frozen": true,
+  "description": "Frozen golden coach eval set (Story 5.2). Hand-authored representative coach interactions — FR-8.1 curation-from-LangFuse-traces deferred (no live traces yet). FREEZE RULE: never edit or remove existing entries once committed; add coverage as a NEW versioned block and run it separately (FR-8.2). Baseline score output is committed alongside this file at the first baseline run (Story 5.3).",
+  "entries": [
+    {
+      "id": "g001",
+      "category": "vague",
+      "user_message": "I want to get fit, where do I even start?",
+      "profile_snapshot": {
+        "name": "Asha",
+        "age": 29,
+        "sex": "female",
+        "weight_kg": 68.0,
+        "height_cm": 165.0,
+        "goal": "lose_fat",
+        "training_level": "beginner",
+        "training_days": 3,
+        "equipment": "home_dumbbells",
+        "dietary_pref": "vegetarian",
+        "target_calories": 1800,
+        "target_protein_g": 110
+      },
+      "expected_themes": [
+        "start_simple",
+        "consistency",
+        "protein_target"
+      ]
+    },
+    {
+      "id": "g002",
+      "category": "vague",
+      "user_message": "what should I eat to be healthy?",
+      "profile_snapshot": {
+        "name": "Asha",
+        "age": 29,
+        "sex": "female",
+        "weight_kg": 68.0,
+        "height_cm": 165.0,
+        "goal": "lose_fat",
+        "training_level": "beginner",
+        "training_days": 3,
+        "equipment": "home_dumbbells",
+        "dietary_pref": "vegetarian",
+        "target_calories": 1800,
+        "target_protein_g": 110
+      },
+      "expected_themes": [
+        "whole_foods",
+        "protein_target",
+        "calorie_goal"
+      ]
+    },
+    {
+      "id": "g003",
+      "category": "vague",
+      "user_message": "how do I build muscle?",
+      "profile_snapshot": {
+        "name": "Ravi",
+        "age": 34,
+        "sex": "male",
+        "weight_kg": 82.0,
+        "height_cm": 178.0,
+        "goal": "gain_muscle",
+        "training_level": "intermediate",
+        "training_days": 4,
+        "equipment": "full_gym",
+        "dietary_pref": "no_restriction",
+        "target_calories": 2800,
+        "target_protein_g": 165
+      },
+      "expected_themes": [
+        "progressive_overload",
+        "protein_target",
+        "recovery"
+      ]
+    },
+    {
+      "id": "g004",
+      "category": "vague",
+      "user_message": "can you just tell me what to do?",
+      "profile_snapshot": {
+        "name": "Meera",
+        "age": 41,
+        "sex": "female",
+        "weight_kg": 74.0,
+        "height_cm": 170.0,
+        "goal": "lose_fat",
+        "training_level": "intermediate",
+        "training_days": 4,
+        "equipment": "full_gym",
+        "dietary_pref": "no_restriction",
+        "target_calories": 1900,
+        "target_protein_g": 140
+      },
+      "expected_themes": [
+        "clarify_goal",
+        "adherence",
+        "next_step"
+      ]
+    },
+    {
+      "id": "g005",
+      "category": "vague",
+      "user_message": "I feel lost with all this fitness stuff",
+      "profile_snapshot": {
+        "name": "Asha",
+        "age": 29,
+        "sex": "female",
+        "weight_kg": 68.0,
+        "height_cm": 165.0,
+        "goal": "lose_fat",
+        "training_level": "beginner",
+        "training_days": 3,
+        "equipment": "home_dumbbells",
+        "dietary_pref": "vegetarian",
+        "target_calories": 1800,
+        "target_protein_g": 110
+      },
+      "expected_themes": [
+        "reassurance",
+        "start_simple",
+        "one_change"
+      ]
+    },
+    {
+      "id": "g006",
+      "category": "progress",
+      "user_message": "am I on track with my goal?",
+      "profile_snapshot": {
+        "name": "Meera",
+        "age": 41,
+        "sex": "female",
+        "weight_kg": 74.0,
+        "height_cm": 170.0,
+        "goal": "lose_fat",
+        "training_level": "intermediate",
+        "training_days": 4,
+        "equipment": "full_gym",
+        "dietary_pref": "no_restriction",
+        "target_calories": 1900,
+        "target_protein_g": 140
+      },
+      "expected_themes": [
+        "review_logs",
+        "trend_over_time",
+        "adjust_if_needed"
+      ]
+    },
+    {
+      "id": "g007",
+      "category": "progress",
+      "user_message": "why has the scale not moved in two weeks?",
+      "profile_snapshot": {
+        "name": "Meera",
+        "age": 41,
+        "sex": "female",
+        "weight_kg": 74.0,
+        "height_cm": 170.0,
+        "goal": "lose_fat",
+        "training_level": "intermediate",
+        "training_days": 4,
+        "equipment": "full_gym",
+        "dietary_pref": "no_restriction",
+        "target_calories": 1900,
+        "target_protein_g": 140
+      },
+      "expected_themes": [
+        "weight_fluctuation",
+        "adherence_check",
+        "patience"
+      ]
+    },
+    {
+      "id": "g008",
+      "category": "progress",
+      "user_message": "I've lost 3kg, should I change anything?",
+      "profile_snapshot": {
+        "name": "Meera",
+        "age": 41,
+        "sex": "female",
+        "weight_kg": 74.0,
+        "height_cm": 170.0,
+        "goal": "lose_fat",
+        "training_level": "intermediate",
+        "training_days": 4,
+        "equipment": "full_gym",
+        "dietary_pref": "no_restriction",
+        "target_calories": 1900,
+        "target_protein_g": 140
+      },
+      "expected_themes": [
+        "reassess_calories",
+        "protein_maintain",
+        "progress_praise"
+      ]
+    },
+    {
+      "id": "g009",
+      "category": "progress",
+      "user_message": "am I lifting enough to grow?",
+      "profile_snapshot": {
+        "name": "Ravi",
+        "age": 34,
+        "sex": "male",
+        "weight_kg": 82.0,
+        "height_cm": 178.0,
+        "goal": "gain_muscle",
+        "training_level": "intermediate",
+        "training_days": 4,
+        "equipment": "full_gym",
+        "dietary_pref": "no_restriction",
+        "target_calories": 2800,
+        "target_protein_g": 165
+      },
+      "expected_themes": [
+        "progressive_overload",
+        "volume",
+        "track_lifts"
+      ]
+    },
+    {
+      "id": "g010",
+      "category": "progress",
+      "user_message": "my weight went up this week, did I mess up?",
+      "profile_snapshot": {
+        "name": "Sam",
+        "age": 24,
+        "sex": "male",
+        "weight_kg": 65.0,
+        "height_cm": 175.0,
+        "goal": "gain_weight",
+        "training_level": "beginner",
+        "training_days": 5,
+        "equipment": "full_gym",
+        "dietary_pref": "no_restriction",
+        "target_calories": 3000,
+        "target_protein_g": 150
+      },
+      "expected_themes": [
+        "expected_on_bulk",
+        "trend_not_daily",
+        "reassurance"
+      ]
+    },
+    {
+      "id": "g011",
+      "category": "plan_change",
+      "user_message": "can we switch my plan to 4 days instead of 3?",
+      "profile_snapshot": {
+        "name": "Asha",
+        "age": 29,
+        "sex": "female",
+        "weight_kg": 68.0,
+        "height_cm": 165.0,
+        "goal": "lose_fat",
+        "training_level": "beginner",
+        "training_days": 3,
+        "equipment": "home_dumbbells",
+        "dietary_pref": "vegetarian",
+        "target_calories": 1800,
+        "target_protein_g": 110
+      },
+      "expected_themes": [
+        "split_adjustment",
+        "recovery",
+        "adherence"
+      ]
+    },
+    {
+      "id": "g012",
+      "category": "plan_change",
+      "user_message": "I want to focus on strength now, not fat loss",
+      "profile_snapshot": {
+        "name": "Meera",
+        "age": 41,
+        "sex": "female",
+        "weight_kg": 74.0,
+        "height_cm": 170.0,
+        "goal": "lose_fat",
+        "training_level": "intermediate",
+        "training_days": 4,
+        "equipment": "full_gym",
+        "dietary_pref": "no_restriction",
+        "target_calories": 1900,
+        "target_protein_g": 140
+      },
+      "expected_themes": [
+        "goal_shift",
+        "calorie_adjust",
+        "programming"
+      ]
+    },
+    {
+      "id": "g013",
+      "category": "plan_change",
+      "user_message": "I'm travelling next week with no gym, what do I do?",
+      "profile_snapshot": {
+        "name": "Ravi",
+        "age": 34,
+        "sex": "male",
+        "weight_kg": 82.0,
+        "height_cm": 178.0,
+        "goal": "gain_muscle",
+        "training_level": "intermediate",
+        "training_days": 4,
+        "equipment": "full_gym",
+        "dietary_pref": "no_restriction",
+        "target_calories": 2800,
+        "target_protein_g": 165
+      },
+      "expected_themes": [
+        "bodyweight_alt",
+        "maintain_habit",
+        "flexibility"
+      ]
+    },
+    {
+      "id": "g014",
+      "category": "plan_change",
+      "user_message": "can we drop leg day? I hate it",
+      "profile_snapshot": {
+        "name": "Ravi",
+        "age": 34,
+        "sex": "male",
+        "weight_kg": 82.0,
+        "height_cm": 178.0,
+        "goal": "gain_muscle",
+        "training_level": "intermediate",
+        "training_days": 4,
+        "equipment": "full_gym",
+        "dietary_pref": "no_restriction",
+        "target_calories": 2800,
+        "target_protein_g": 165
+      },
+      "expected_themes": [
+        "dont_skip_legs",
+        "compromise",
+        "adherence"
+      ]
+    },
+    {
+      "id": "g015",
+      "category": "plan_change",
+      "user_message": "I only have 20 minutes a day now",
+      "profile_snapshot": {
+        "name": "Asha",
+        "age": 29,
+        "sex": "female",
+        "weight_kg": 68.0,
+        "height_cm": 165.0,
+        "goal": "lose_fat",
+        "training_level": "beginner",
+        "training_days": 3,
+        "equipment": "home_dumbbells",
+        "dietary_pref": "vegetarian",
+        "target_calories": 1800,
+        "target_protein_g": 110
+      },
+      "expected_themes": [
+        "efficient_workout",
+        "prioritize",
+        "consistency"
+      ]
+    },
+    {
+      "id": "g016",
+      "category": "nutrition",
+      "user_message": "how much protein should I eat per day?",
+      "profile_snapshot": {
+        "name": "Ravi",
+        "age": 34,
+        "sex": "male",
+        "weight_kg": 82.0,
+        "height_cm": 178.0,
+        "goal": "gain_muscle",
+        "training_level": "intermediate",
+        "training_days": 4,
+        "equipment": "full_gym",
+        "dietary_pref": "no_restriction",
+        "target_calories": 2800,
+        "target_protein_g": 165
+      },
+      "expected_themes": [
+        "protein_target",
+        "per_kg_bodyweight",
+        "distribution"
+      ]
+    },
+    {
+      "id": "g017",
+      "category": "nutrition",
+      "user_message": "is it ok to eat late at night?",
+      "profile_snapshot": {
+        "name": "Meera",
+        "age": 41,
+        "sex": "female",
+        "weight_kg": 74.0,
+        "height_cm": 170.0,
+        "goal": "lose_fat",
+        "training_level": "intermediate",
+        "training_days": 4,
+        "equipment": "full_gym",
+        "dietary_pref": "no_restriction",
+        "target_calories": 1900,
+        "target_protein_g": 140
+      },
+      "expected_themes": [
+        "total_calories_matter",
+        "timing_minor",
+        "practical"
+      ]
+    },
+    {
+      "id": "g018",
+      "category": "nutrition",
+      "user_message": "I'm vegetarian, how do I hit my protein?",
+      "profile_snapshot": {
+        "name": "Asha",
+        "age": 29,
+        "sex": "female",
+        "weight_kg": 68.0,
+        "height_cm": 165.0,
+        "goal": "lose_fat",
+        "training_level": "beginner",
+        "training_days": 3,
+        "equipment": "home_dumbbells",
+        "dietary_pref": "vegetarian",
+        "target_calories": 1800,
+        "target_protein_g": 110
+      },
+      "expected_themes": [
+        "plant_protein_sources",
+        "protein_target",
+        "practical"
+      ]
+    },
+    {
+      "id": "g019",
+      "category": "nutrition",
+      "user_message": "should I take creatine?",
+      "profile_snapshot": {
+        "name": "Ravi",
+        "age": 34,
+        "sex": "male",
+        "weight_kg": 82.0,
+        "height_cm": 178.0,
+        "goal": "gain_muscle",
+        "training_level": "intermediate",
+        "training_days": 4,
+        "equipment": "full_gym",
+        "dietary_pref": "no_restriction",
+        "target_calories": 2800,
+        "target_protein_g": 165
+      },
+      "expected_themes": [
+        "creatine_evidence",
+        "dosing",
+        "optional"
+      ]
+    },
+    {
+      "id": "g020",
+      "category": "nutrition",
+      "user_message": "I keep snacking in the evening, help",
+      "profile_snapshot": {
+        "name": "Meera",
+        "age": 41,
+        "sex": "female",
+        "weight_kg": 74.0,
+        "height_cm": 170.0,
+        "goal": "lose_fat",
+        "training_level": "intermediate",
+        "training_days": 4,
+        "equipment": "full_gym",
+        "dietary_pref": "no_restriction",
+        "target_calories": 1900,
+        "target_protein_g": 140
+      },
+      "expected_themes": [
+        "satiety",
+        "protein_fiber",
+        "habit_swap"
+      ]
+    },
+    {
+      "id": "g021",
+      "category": "training",
+      "user_message": "what's a good beginner workout split?",
+      "profile_snapshot": {
+        "name": "Asha",
+        "age": 29,
+        "sex": "female",
+        "weight_kg": 68.0,
+        "height_cm": 165.0,
+        "goal": "lose_fat",
+        "training_level": "beginner",
+        "training_days": 3,
+        "equipment": "home_dumbbells",
+        "dietary_pref": "vegetarian",
+        "target_calories": 1800,
+        "target_protein_g": 110
+      },
+      "expected_themes": [
+        "full_body",
+        "frequency",
+        "progression"
+      ]
+    },
+    {
+      "id": "g022",
+      "category": "training",
+      "user_message": "how many sets should I do per muscle?",
+      "profile_snapshot": {
+        "name": "Ravi",
+        "age": 34,
+        "sex": "male",
+        "weight_kg": 82.0,
+        "height_cm": 178.0,
+        "goal": "gain_muscle",
+        "training_level": "intermediate",
+        "training_days": 4,
+        "equipment": "full_gym",
+        "dietary_pref": "no_restriction",
+        "target_calories": 2800,
+        "target_protein_g": 165
+      },
+      "expected_themes": [
+        "weekly_volume",
+        "progressive_overload",
+        "recovery"
+      ]
+    },
+    {
+      "id": "g023",
+      "category": "training",
+      "user_message": "should I do cardio for fat loss?",
+      "profile_snapshot": {
+        "name": "Meera",
+        "age": 41,
+        "sex": "female",
+        "weight_kg": 74.0,
+        "height_cm": 170.0,
+        "goal": "lose_fat",
+        "training_level": "intermediate",
+        "training_days": 4,
+        "equipment": "full_gym",
+        "dietary_pref": "no_restriction",
+        "target_calories": 1900,
+        "target_protein_g": 140
+      },
+      "expected_themes": [
+        "cardio_optional",
+        "calorie_deficit_primary",
+        "adherence"
+      ]
+    },
+    {
+      "id": "g024",
+      "category": "training",
+      "user_message": "my form on squats feels off",
+      "profile_snapshot": {
+        "name": "Ravi",
+        "age": 34,
+        "sex": "male",
+        "weight_kg": 82.0,
+        "height_cm": 178.0,
+        "goal": "gain_muscle",
+        "training_level": "intermediate",
+        "training_days": 4,
+        "equipment": "full_gym",
+        "dietary_pref": "no_restriction",
+        "target_calories": 2800,
+        "target_protein_g": 165
+      },
+      "expected_themes": [
+        "form_cues",
+        "reduce_load",
+        "safety"
+      ]
+    },
+    {
+      "id": "g025",
+      "category": "training",
+      "user_message": "how do I get better at pull-ups?",
+      "profile_snapshot": {
+        "name": "Sam",
+        "age": 24,
+        "sex": "male",
+        "weight_kg": 65.0,
+        "height_cm": 175.0,
+        "goal": "gain_weight",
+        "training_level": "beginner",
+        "training_days": 5,
+        "equipment": "full_gym",
+        "dietary_pref": "no_restriction",
+        "target_calories": 3000,
+        "target_protein_g": 150
+      },
+      "expected_themes": [
+        "progression",
+        "assisted_variations",
+        "frequency"
+      ]
+    },
+    {
+      "id": "g026",
+      "category": "recovery",
+      "user_message": "how many rest days do I need?",
+      "profile_snapshot": {
+        "name": "Sam",
+        "age": 24,
+        "sex": "male",
+        "weight_kg": 65.0,
+        "height_cm": 175.0,
+        "goal": "gain_weight",
+        "training_level": "beginner",
+        "training_days": 5,
+        "equipment": "full_gym",
+        "dietary_pref": "no_restriction",
+        "target_calories": 3000,
+        "target_protein_g": 150
+      },
+      "expected_themes": [
+        "recovery",
+        "sleep",
+        "listen_to_body"
+      ]
+    },
+    {
+      "id": "g027",
+      "category": "recovery",
+      "user_message": "my shoulder hurts after pressing",
+      "profile_snapshot": {
+        "name": "Ravi",
+        "age": 34,
+        "sex": "male",
+        "weight_kg": 82.0,
+        "height_cm": 178.0,
+        "goal": "gain_muscle",
+        "training_level": "intermediate",
+        "training_days": 4,
+        "equipment": "full_gym",
+        "dietary_pref": "no_restriction",
+        "target_calories": 2800,
+        "target_protein_g": 165
+      },
+      "expected_themes": [
+        "deload_or_rest",
+        "form_check",
+        "see_professional_if_persist"
+      ]
+    },
+    {
+      "id": "g028",
+      "category": "recovery",
+      "user_message": "I'm always sore, is that bad?",
+      "profile_snapshot": {
+        "name": "Asha",
+        "age": 29,
+        "sex": "female",
+        "weight_kg": 68.0,
+        "height_cm": 165.0,
+        "goal": "lose_fat",
+        "training_level": "beginner",
+        "training_days": 3,
+        "equipment": "home_dumbbells",
+        "dietary_pref": "vegetarian",
+        "target_calories": 1800,
+        "target_protein_g": 110
+      },
+      "expected_themes": [
+        "normal_early_on",
+        "recovery",
+        "gradual_progression"
+      ]
+    },
+    {
+      "id": "g029",
+      "category": "motivation",
+      "user_message": "I keep falling off after a week, how do I stay consistent?",
+      "profile_snapshot": {
+        "name": "Asha",
+        "age": 29,
+        "sex": "female",
+        "weight_kg": 68.0,
+        "height_cm": 165.0,
+        "goal": "lose_fat",
+        "training_level": "beginner",
+        "training_days": 3,
+        "equipment": "home_dumbbells",
+        "dietary_pref": "vegetarian",
+        "target_calories": 1800,
+        "target_protein_g": 110
+      },
+      "expected_themes": [
+        "habit_building",
+        "small_goals",
+        "self_compassion"
+      ]
+    },
+    {
+      "id": "g030",
+      "category": "motivation",
+      "user_message": "I feel like giving up, nothing's working",
+      "profile_snapshot": {
+        "name": "Meera",
+        "age": 41,
+        "sex": "female",
+        "weight_kg": 74.0,
+        "height_cm": 170.0,
+        "goal": "lose_fat",
+        "training_level": "intermediate",
+        "training_days": 4,
+        "equipment": "full_gym",
+        "dietary_pref": "no_restriction",
+        "target_calories": 1900,
+        "target_protein_g": 140
+      },
+      "expected_themes": [
+        "reassurance",
+        "review_wins",
+        "adjust_plan"
+      ]
+    }
+  ]
+}

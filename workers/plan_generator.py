@@ -31,7 +31,7 @@ _PROMPT_TEXT = (Path(__file__).parent.parent / "prompts" / "plan_generator.md").
 _prompt = ChatPromptTemplate.from_template(_PROMPT_TEXT)
 
 _llm = ChatOpenAI(
-    model=settings.MODEL_STRONG,
+    model=settings.MODEL_FAST,
     base_url=settings.GROQ_BASE_URL,
     api_key=settings.GROQ_API_KEY,
 )

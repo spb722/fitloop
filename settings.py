@@ -8,8 +8,15 @@ TELEGRAM_BOT_TOKEN: str = os.environ["TELEGRAM_BOT_TOKEN"]
 GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "")
 GROQ_BASE_URL: str = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1")
 
-MODEL_FAST   = "meta-llama/llama-4-scout-17b-16e-instruct"
-MODEL_STRONG = "meta-llama/llama-4-scout-17b-16e-instruct"
+# Env-overridable (like EMBED_MODEL etc.) so .env.example values actually take
+# effect and the fast-tier can migrate without a code change.
+MODEL_FAST   = os.getenv("MODEL_FAST", "meta-llama/llama-4-scout-17b-16e-instruct")
+# Eval-only judge model (Story 5.1). Used ONLY by the out-of-band LLM-as-judge
+# (utils/eval.py, Story 5.3) — NEVER on the synchronous reply path (NFR-4). A
+# different model FAMILY from the coach so the judge doesn't grade its own family
+# (AD-11). gpt-oss-120b is Groq's recommended replacement for the now-deprecated
+# llama-4-maverick (deprecated 2026-03-09). Ref: console.groq.com/docs/deprecations
+MODEL_STRONG = os.getenv("MODEL_STRONG", "openai/gpt-oss-120b")
 
 # Groq Whisper model for voice-note transcription (reuses GROQ_API_KEY).
 WHISPER_MODEL: str = "whisper-large-v3-turbo"

@@ -263,7 +263,7 @@ _TOOLS = [
 ]
 
 training_agent = create_agent(
-    model=make_model(settings.MODEL_STRONG),
+    model=make_model(settings.MODEL_FAST),
     tools=_TOOLS,
     prompt=_PROMPT,
 )

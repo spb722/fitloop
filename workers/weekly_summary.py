@@ -10,7 +10,7 @@ from schemas import State
 
 _sb = get_client()
 _PROMPT = (Path(__file__).parent.parent / "prompts" / "weekly_summary.md").read_text()
-_llm = ChatOpenAI(model=settings.MODEL_STRONG, base_url=settings.GROQ_BASE_URL, api_key=settings.GROQ_API_KEY)
+_llm = ChatOpenAI(model=settings.MODEL_FAST, base_url=settings.GROQ_BASE_URL, api_key=settings.GROQ_API_KEY)
 
 
 def _week_logs(chat_id: str) -> list[dict]:
@@ -28,22 +28,22 @@ def _week_logs(chat_id: str) -> list[dict]:
 
 def _build_context(profile: dict | None, logs: list[dict]) -> str:
     p = profile or {}
-    meals    = [l for l in logs if l["log_type"] == "meal"]
-    workouts = [l for l in logs if l["log_type"] == "workout"]
-    weights  = [l for l in logs if l["log_type"] == "weight"]
+    meals    = [row for row in logs if row["log_type"] == "meal"]
+    workouts = [row for row in logs if row["log_type"] == "workout"]
+    weights  = [row for row in logs if row["log_type"] == "weight"]
     lines = [
         f"Name: {p.get('name', 'the user')} | Goal: {p.get('goal', 'unknown')}",
         f"Target: {p.get('target_calories', 'unknown')} kcal, {p.get('target_protein_g', 'unknown')}g protein",
-        f"",
+        "",
         f"Logs this week ({len(logs)} total):",
     ]
     if meals:
-        avg_cal = round(sum(l["value"].get("totals", {}).get("calories", 0) for l in meals) / len(meals), 0)
+        avg_cal = round(sum(m["value"].get("totals", {}).get("calories", 0) for m in meals) / len(meals), 0)
         lines.append(f"  Meals logged: {len(meals)} (avg ~{avg_cal} kcal)")
     else:
         lines.append("  Meals logged: 0")
     if workouts:
-        exs = {e.get("exercise","") for l in workouts for e in l["value"].get("exercises",[])}
+        exs = {e.get("exercise", "") for w in workouts for e in w["value"].get("exercises", [])}
         lines.append(f"  Workouts: {len(workouts)} sessions | {', '.join(exs)}")
     else:
         lines.append("  Workouts: 0 sessions")

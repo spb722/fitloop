@@ -17,8 +17,12 @@ from telegram.ext import Application, MessageHandler, filters, ContextTypes
 
 import settings
 from graph import build_graph_async, ensure_production_persistence, graph
+from utils.eval import eval_coach_reply
 from utils.logger import log_flow
-from utils.tracing import langfuse_config
+from utils.tracing import langfuse_config, langfuse_trace_id
+
+# Coaching-class turns whose replies are worth judging (out-of-band eval).
+_EVAL_INTENTS = frozenset({"coaching", "progress", "checkin_reply"})
 
 logger = logging.getLogger(__name__)
 
@@ -103,9 +107,11 @@ async def _handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     # graph (dev). chat_id is already str() above, so thread_id stays consistent.
     active_graph = context.application.bot_data.get("graph") or graph
     typing_task = asyncio.create_task(_typing_loop(context.bot, chat_id))
+    eval_intent = None  # coaching-class intent → judge this turn (set on success)
     try:
         result = await active_graph.ainvoke(state, config=config)
         reply = result.get("reply") or "I'm on it..."
+        eval_intent = result.get("intent")  # captured for post-send eval
         log_flow(run_id, "REPLY_SENT", f"{len(reply)} chars")
     except GraphRecursionError as exc:
         logger.warning("recursion_limit hit for chat_id=%s: %s", chat_id, exc)
@@ -121,6 +127,15 @@ async def _handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     await context.bot.send_message(chat_id=chat_id, text=reply)
     elapsed = time.monotonic() - t0
     log_flow(run_id, "DONE", f"elapsed={elapsed:.2f}s")
+
+    # Out-of-band coach eval (FR-8.5): scheduled AFTER the reply is sent, never
+    # awaited — zero added reply latency. Only judge coaching-class turns; no-op
+    # when tracing off. The score attaches to the run's trace via the deterministic
+    # trace id (seeded by run_id), matching the handler's trace (Story 5.3).
+    if settings.ENABLE_TRACING and eval_intent in _EVAL_INTENTS:
+        asyncio.create_task(
+            eval_coach_reply(langfuse_trace_id(run_id), state.get("text") or "", reply)
+        )
 
 
 async def post_init(app: Application) -> None:

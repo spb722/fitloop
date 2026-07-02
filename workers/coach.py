@@ -28,7 +28,7 @@ _SOUL       = (_PROMPTS_DIR / "SOUL.md").read_text()
 _GUARDRAILS = (_PROMPTS_DIR / "guardrails.md").read_text()
 _COACH      = (_PROMPTS_DIR / "coach.md").read_text()
 
-_llm = ChatOpenAI(model=settings.MODEL_STRONG, base_url=settings.GROQ_BASE_URL, api_key=settings.GROQ_API_KEY)
+_llm = ChatOpenAI(model=settings.MODEL_FAST, base_url=settings.GROQ_BASE_URL, api_key=settings.GROQ_API_KEY)
 _sb  = get_client()
 
 
