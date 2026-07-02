@@ -45,6 +45,10 @@ Thumbs.db
 langgraph.json
 .langgraph_api/
 
+# BMad — local-only workflow tooling + generated artifacts (specs, planning docs)
+_bmad/
+_bmad-output/
+
 # Misc
 *.log
 logs/
